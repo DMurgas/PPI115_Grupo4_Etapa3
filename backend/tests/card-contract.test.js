@@ -32,6 +32,14 @@ test('acepta la respuesta completa confirmada por Grupo 2 y sus campos adicional
   assert.equal(isCompatibleCardResponse(response, 'EM26001'), true);
 });
 
+test('rechaza explícitamente un carné marcado como inexistente', () => {
+  const response = {
+    codigo: 'EM26001', estado: 'EMITIDO', vigente: true, existe: false,
+    fecha_emision: '2026-10-03', fecha_vencimiento: '2027-10-03'
+  };
+  assert.equal(isCompatibleCardResponse(response, 'EM26001'), false);
+});
+
 test('acepta fechas nulas cuando el contrato las permite', () => {
   const response = {
     codigo: 'EM26001',
