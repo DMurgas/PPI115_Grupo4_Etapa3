@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 import { externalRequest } from './http-client.js';
 import { AppError } from '../utils/errors.js';
+import { isIsoDateOrNull } from '../utils/card-contract.js';
 
 function stubFixture(cardCode) {
   let fixtures = {};
@@ -71,9 +72,20 @@ export async function getCardValidity(cardCode) {
       throw err;
     }
   }
-  if (!data || typeof data.vigente !== 'boolean' || !data.estado || !data.fecha_vencimiento) {
-    throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'La API de carné devolvió un formato incompleto.');
+  const validStates = ['EMITIDO', 'ANULADO', 'SUSTITUIDO'];
+  const hasRequiredFields = data
+    && typeof data === 'object'
+    && data.codigo === cardCode
+    && validStates.includes(data.estado)
+    && typeof data.vigente === 'boolean'
+    && Object.hasOwn(data, 'fecha_emision')
+    && Object.hasOwn(data, 'fecha_vencimiento')
+    && isIsoDateOrNull(data.fecha_emision)
+    && isIsoDateOrNull(data.fecha_vencimiento);
+
+  if (!hasRequiredFields) {
+    throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'La API de carné devolvió un formato incompleto o incompatible con el contrato del Grupo 2.');
   }
-  const remaining = daysUntil(data.fecha_vencimiento);
+  const remaining = data.fecha_vencimiento === null ? null : daysUntil(data.fecha_vencimiento);
   return { ...data, daysRemaining: remaining, vigente: data.vigente && data.estado === 'EMITIDO' && remaining !== null && remaining >= 0 };
 }
