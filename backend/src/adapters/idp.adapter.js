@@ -21,7 +21,7 @@ export async function createOidcAuthorizationUrl() {
   url.searchParams.set('nonce', nonce);
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 'S256');
-  return url.toString();
+  return { url: url.toString(), state };
 }
 
 export async function consumeOidcState(state) {
