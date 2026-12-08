@@ -88,14 +88,39 @@ if (!parsed.success) {
 export const env = Object.freeze(parsed.data);
 export const corsOrigins = env.CORS_ALLOWED_ORIGINS.split(',').map(x => x.trim()).filter(Boolean);
 
-if (env.NODE_ENV === 'production') {
-  const required = ['DB_PASSWORD','JWT_DEV_SECRET'];
-  // JWT_DEV_SECRET is not used in OIDC mode; it remains optional there.
-  for (const key of required) {
-    if (key === 'JWT_DEV_SECRET' && env.AUTH_MODE === 'oidc') continue;
-    if (!env[key]) throw new Error(`Falta ${key} en entorno production.`);
+function requireOidcConfiguration() {
+  const required = [
+    'IDP_ISSUER_URL',
+    'IDP_JWKS_URL',
+    'IDP_AUTHORIZATION_URL',
+    'IDP_TOKEN_URL',
+    'IDP_USERINFO_URL',
+    'IDP_CLIENT_ID',
+    'IDP_REDIRECT_URI',
+    'IDP_AUDIENCE'
+  ];
+  const missing = required.filter(key => !String(env[key] || '').trim());
+  if (missing.length) {
+    throw new Error(`AUTH_MODE=oidc requiere configuración explícita: ${missing.join(', ')}.`);
   }
+  if (env.IDP_PROFILE_MODE !== 'userinfo') {
+    throw new Error('El IdP institucional actual requiere IDP_PROFILE_MODE=userinfo para resolver institutional_id y user_type.');
+  }
+  for (const key of ['IDP_ISSUER_URL','IDP_JWKS_URL','IDP_AUTHORIZATION_URL','IDP_TOKEN_URL','IDP_USERINFO_URL','IDP_REDIRECT_URI']) {
+    try { new URL(env[key]); }
+    catch { throw new Error(`${key} debe ser una URL absoluta válida.`); }
+  }
+}
+
+if (env.AUTH_MODE === 'oidc') requireOidcConfiguration();
+
+if (env.NODE_ENV === 'production') {
+  if (!env.DB_PASSWORD) throw new Error('Falta DB_PASSWORD en entorno production.');
   if (env.AUTH_MODE === 'stub') throw new Error('AUTH_MODE=stub está prohibido en production. Configure OIDC.');
+  if (env.APP_BASE_URL.startsWith('http://')) throw new Error('APP_BASE_URL debe usar HTTPS en production.');
+  for (const key of ['IDP_ISSUER_URL','IDP_JWKS_URL','IDP_AUTHORIZATION_URL','IDP_TOKEN_URL','IDP_USERINFO_URL','IDP_REDIRECT_URI']) {
+    if (new URL(env[key]).protocol !== 'https:') throw new Error(`${key} debe usar HTTPS en production.`);
+  }
   if (env.CARD_API_MODE === 'stub' || env.COLECTURIA_MODE === 'stub' || env.MESSAGING_MODE === 'stub') {
     throw new Error('Los stubs externos están prohibidos en production. Configure los adaptadores reales.');
   }
