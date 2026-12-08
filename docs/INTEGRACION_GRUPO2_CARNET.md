@@ -5,7 +5,8 @@
 - Base URL informada por Grupo 2: `https://10.77.2.10:9443` (VPN).
 - Ruta: `GET /api/v1/carnes/{codigo}/vigencia`.
 - Header: `Authorization: Bearer <CARD_API_TOKEN>`.
-- Respuesta relevante: `codigo`, `estado` (`EMITIDO`, `ANULADO`, `SUSTITUIDO`), `fecha_emision`, `fecha_vencimiento`, `vigente`.
+- Respuesta: `codigo`, `estado` (`EMITIDO`, `ANULADO`, `SUSTITUIDO`), `fecha_emision` (string o `null`), `fecha_vencimiento` (string o `null`) y `vigente` (boolean).
+- El código del carné es distinto del identificador institucional del usuario. El servicio espera el código impreso/QR del carné (ej. `EM26001`), que Biblioteca conserva en `users.card_code`; no enviar `institutional_id` en ese path.
 - Timeout local: 5 segundos por defecto.
 - TLS actual: certificado autofirmado de mkcert; Grupo 4 necesita la CA pública correspondiente para confiar sin desactivar verificación.
 
@@ -21,6 +22,15 @@ CARD_CA_CERT_PATH=/run/certs/grupo2-mkcert-ca.pem
 
 Copiar la CA de confianza a `certs/grupo2-mkcert-ca.pem` en el equipo del grupo. La carpeta `certs/` está excluida de Git. `init-local.sh` vuelve a generar `.env.runtime`/`.env.testing`; tras editar `.env`, ejecutar el script de nuevo para regenerarlos, sin cambiar ni mostrar secretos.
 
+**TLS:** el cliente HTTP de Biblioteca mantiene `rejectUnauthorized: true`. Instalar la CA pública mkcert del Grupo 2 en `certs/grupo2-mkcert-ca.pem`; no usar `NODE_TLS_REJECT_UNAUTHORIZED=0` ni desactivar la validación del certificado. El `-k` de los ejemplos del Grupo 2 es únicamente una prueba exploratoria, no una configuración de ejecución aceptable para Biblioteca.
+
+**Errores según el contrato:** `401` indica credencial ausente/inválida/revocada; `404` indica que no se encontró el carné; `422` aplica a endpoints de datos académicos que no corresponden a Biblioteca. Biblioteca no reintenta respuestas 4xx; el token se debe renovar con el Grupo 2 si se revoca.
+
+## Identificadores de integración
+
+El Grupo 2 denomina a su endpoint de vigencia `INT-08` dentro de su propia documentación. Ese identificador pertenece a la matriz del Grupo 2 y no reemplaza los identificadores de integración aprobados para Biblioteca en sus Etapas 1/2. Biblioteca mantiene esta conexión como integración externa de carné adicional propuesta; confirmar su ID formal con el docente/equipo antes de cerrar la trazabilidad.
+
+
 ## Reglas que aplica Biblioteca
 
 - `vigente=true` y `estado=EMITIDO`: el carné puede continuar a las demás reglas.
@@ -35,6 +45,7 @@ Copiar la CA de confianza a `certs/grupo2-mkcert-ca.pem` en el equipo del grupo.
 - Respuesta: `{"solvente":false,"multas":[{"concepto":"...","monto":5.0}]}`.
 - Para probar localmente, `init-local.sh` genera `G2_SERVICE_TOKEN` con el formato `svc_biblioteca_<sufijo>` en `.env`.
 - El valor se debe enviar al equipo del Grupo 2 por canal privado, después de confirmar el alcance y no debe incluirse en documentación/repositorio.
+- Antes de enviarlo, Biblioteca debe tener una URL base accesible desde la VPN y un certificado TLS confiable. El entorno local actual `127.0.0.1:8080` no es una URL consumible por el Grupo 2; no compartir localhost.
 - Se conserva además el POST de Etapa 2 `/api/v1/integraciones/multas/consulta`.
 
 La API de vigencia del carné del Grupo 2 es un servicio distinto de INT-05 (perfil institucional del IdP) de la Etapa 1 de Grupo 4. Aprobación de identificador adicional (p. ej. INT-10) pendiente.
