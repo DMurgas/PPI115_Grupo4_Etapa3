@@ -55,6 +55,16 @@ El adaptador de Biblioteca obtiene el perfil desde UserInfo cuando `IDP_PROFILE_
 
 El `TokenService` observado en el IdP usa el UUID de `Usuario` como `sub`; el atributo `codigo` del modelo es el candidato natural para `institutional_id`, pero su exposición y nombre final deben confirmarse en el contrato de UserInfo.
 
+### Diferencia de roles que requiere acuerdo
+
+El OpenAPI del IdP revisado enumera actualmente `ADMIN`, `SOPORTE`, `DOCENTE` y `ESTUDIANTE`. Biblioteca define tipos `ESTUDIANTE`, `DOCENTE`, `BIBLIOTECARIO`, `DIRECTOR` y `EMPLEADO`, además de roles locales de Biblioteca. Por tanto:
+
+- `ESTUDIANTE` y `DOCENTE` tienen correspondencia nominal inicial, sujeta a confirmación.
+- No se debe convertir automáticamente `ADMIN` o `SOPORTE` en `DIRECTOR_BIBLIOTECA` o `BIBLIOTECARIO`.
+- El IdP y Biblioteca deben acordar cómo representar a Bibliotecario y Director de Biblioteca en UserInfo y cómo se asignan los permisos locales.
+- Mantener `AUTH_AUTO_PROVISION=false` hasta aprobar ese mapeo y probar cuentas reales de cada tipo.
+
+
 Biblioteca mantiene autorización local mediante `user_roles`. `AUTH_AUTO_PROVISION=false` es el valor seguro inicial; habilitar el aprovisionamiento automático únicamente después de aprobar el mapeo de tipos y roles y probarlo con cuentas de cada rol.
 
 ## 5. Variables en Biblioteca
