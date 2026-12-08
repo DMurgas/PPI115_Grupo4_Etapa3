@@ -29,7 +29,9 @@ Ejemplo informado para `EM26001`:
 }
 ```
 
-El adaptador de Biblioteca valida los campos `codigo`, `estado`, `vigente`, `fecha_emision` y `fecha_vencimiento`. Los campos adicionales `existe`, `estado_institucional` y `tipo_titular` se aceptan y conservan en la respuesta, pero no sustituyen la regla acordada: **solo se continúa cuando `vigente === true` y `estado === "EMITIDO"`**. La política de Biblioteca también calcula los días restantes y exige al menos 15 días para préstamos externos.
+El adaptador de Biblioteca valida los campos `codigo`, `estado`, `vigente`, `fecha_emision` y `fecha_vencimiento`. Si viene el campo adicional `existe`, exige que sea `true`; los campos `estado_institucional` y `tipo_titular` se aceptan y conservan sin sustituir la regla acordada: **solo se continúa cuando `vigente === true` y `estado === "EMITIDO"`**. La política de Biblioteca también calcula los días restantes y exige al menos 15 días para préstamos externos.
+
+**Alcance del carné `EM26001`:** el Grupo 2 lo identifica como `EMPLEADO`. En Biblioteca, `validateUserEligibility()` permite reservas/préstamos únicamente para `ESTUDIANTE` y `DOCENTE`, y rechaza otros tipos antes de invocar el adaptador. Por eso `EM26001` sirve para una prueba directa del contrato del Grupo 2 y del adaptador, pero no para completar un flujo de préstamo. Para probar el flujo funcional completo, pedir al Grupo 2 un carné vigente de estudiante o docente y asociarlo al usuario sintético correspondiente en la base local.
 
 ## Configuración local
 
