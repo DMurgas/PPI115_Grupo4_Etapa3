@@ -7,6 +7,7 @@ import { requireAuth, revokeCurrentToken } from '../middleware/auth.js';
 import { asyncHandler, AppError } from '../utils/errors.js';
 import { createOidcAuthorizationUrl, consumeOidcState } from '../adapters/idp.adapter.js';
 import { createDevToken } from '../utils/dev-token.js';
+import { oidcStateCookieName, readCookie, isOidcStateBound } from '../utils/oidc-state.js';
 
 export const authRouter = Router();
 
@@ -16,14 +17,37 @@ authRouter.get('/login', asyncHandler(async (req, res) => {
     if (env.TESTING_ENABLED && env.NODE_ENV !== 'production' && process.env.IDP_STUB_FAILURE === '1') throw new AppError(503, 'IDENTITY_PROVIDER_UNAVAILABLE', 'Falla del IdP inyectada para pruebas de laboratorio.');
     return res.status(409).json({ error_code:'OIDC_NOT_ENABLED', mensaje:'El inicio OIDC no está habilitado en modo stub.', detalle:null });
   }
-  const url = await createOidcAuthorizationUrl();
+  const { url, state } = await createOidcAuthorizationUrl();
+  const cookieName = oidcStateCookieName(state);
+  if (!cookieName) throw new AppError(500, 'OIDC_STATE_INVALID', 'No se pudo generar un estado OIDC válido.');
+  res.cookie(cookieName, state, {
+    httpOnly: true,
+    secure: env.APP_BASE_URL.startsWith('https://'),
+    sameSite: 'lax',
+    path: '/api/v1/auth/callback',
+    maxAge: 5 * 60 * 1000
+  });
   res.redirect(302, url);
 }));
 
 authRouter.get('/callback', asyncHandler(async (req, res) => {
   if (env.AUTH_MODE !== 'oidc') throw new AppError(409, 'OIDC_NOT_ENABLED', 'OIDC no está habilitado.');
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+  const cookieName = oidcStateCookieName(state);
+  const cookieState = cookieName ? readCookie(req.headers.cookie, cookieName) : '';
+  if (cookieName) {
+    res.clearCookie(cookieName, {
+      httpOnly: true,
+      secure: env.APP_BASE_URL.startsWith('https://'),
+      sameSite: 'lax',
+      path: '/api/v1/auth/callback'
+    });
+  }
+  if (!isOidcStateBound(state, cookieState)) {
+    throw new AppError(400, 'OIDC_STATE_INVALID', 'El estado OIDC no corresponde al navegador que inició el acceso.');
+  }
+  const stateData = await consumeOidcState(state);
   if (req.query.error) throw new AppError(401, 'IDENTITY_PROVIDER_REJECTED', 'El proveedor de identidad rechazó la autenticación.');
-  const stateData = await consumeOidcState(String(req.query.state || ''));
   if (!req.query.code) throw new AppError(400, 'OIDC_CODE_MISSING', 'No se recibió el código de autorización.');
   if (!env.IDP_TOKEN_URL || !env.IDP_JWKS_URL) throw new AppError(503, 'IDENTITY_PROVIDER_NOT_CONFIGURED', 'Falta configurar token endpoint o JWKS.');
   const form = new URLSearchParams({
