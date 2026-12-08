@@ -33,7 +33,7 @@ const schema = z.object({
   IDP_ISSUER_URL: optionalUrl,
   IDP_JWKS_URL: optionalUrl,
   IDP_USERINFO_URL: optionalUrl,
-  IDP_PROFILE_MODE: z.enum(['claims','userinfo']).default('claims'),
+  IDP_PROFILE_MODE: z.enum(['claims','userinfo']).default('userinfo'),
   IDP_AUTHORIZATION_URL: optionalUrl,
   IDP_TOKEN_URL: optionalUrl,
   IDP_CLIENT_ID: z.string().optional().default(''),
