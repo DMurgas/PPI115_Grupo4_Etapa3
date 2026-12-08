@@ -35,7 +35,13 @@ El adaptador de Biblioteca valida los campos `codigo`, `estado`, `vigente`, `fec
 
 ## Configuración local
 
-1. Descargar el certificado público desde el repositorio del Grupo 2: [mkcert-rootCA.pem](https://github.com/SebasHdez2006/proyecto-tpi-2026/blob/main/deploy/certs/mkcert-rootCA.pem).
+1. Descargar el certificado público desde el repositorio del Grupo 2: [mkcert-rootCA.pem](https://github.com/SebasHdez2006/proyecto-tpi-2026/blob/main/deploy/certs/mkcert-rootCA.pem). Desde PowerShell, situado en la raíz del proyecto, también se puede hacer así:
+
+   ```powershell
+   New-Item -ItemType Directory -Force .\\certs | Out-Null
+   Invoke-WebRequest -Uri "https://raw.githubusercontent.com/SebasHdez2006/proyecto-tpi-2026/main/deploy/certs/mkcert-rootCA.pem" -OutFile ".\\certs\\grupo2-mkcert-ca.pem"
+   ```
+
 2. Guardarlo localmente con este nombre: `certs/grupo2-mkcert-ca.pem`. La carpeta `certs/` está excluida de Git y ya se monta en los contenedores como `/run/certs`.
 3. En el archivo local `.env`, configurar:
 
