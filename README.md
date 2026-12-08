@@ -50,3 +50,8 @@ La configuración inicial usa `DB_NAME=biblioteca_ues` (el DDL conserva el nombr
 ### Usuario sintético adicional
 
 La semilla incorpora el usuario local de laboratorio `VR24001` (`vr24001@ues.edu.sv`) con tipo y rol `ESTUDIANTE`. Tiene `identity_subject=sub-test-vr24001` para permitir generar un token de desarrollo cuando `AUTH_MODE=stub`. No se crea una cuenta ni contraseña en el IdP institucional. Su `card_code` queda en `NULL` porque no se proporcionó un código de carné de prueba; las operaciones que requieren validar carné deben esperar a que se asocie un carné válido. La semilla restaura este usuario junto con los demás fixtures y no modifica el volumen de base de datos por sí misma.
+
+
+## Usuario local de prueba VR24001
+
+La semilla incorpora el usuario de laboratorio `VR24001` (`vr24001@ues.edu.sv`) con tipo y rol `ESTUDIANTE`, sujeto sintético `sub-test-vr24001` y código de carné sintético `CAR-VR24001`. La interfaz de laboratorio permite seleccionarlo para iniciar sesión. El código `CAR-VR24001` solo funciona con `CARD_API_MODE=stub`; no es un carné institucional real y no debe enviarse al API HTTP del Grupo 2. Para probar notificaciones reales, la configuración de Mensajería debe quedar validada por contrato con Grupo 7. No se crea usuario ni contraseña en el IdP institucional.
