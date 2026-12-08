@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const backendRoot = fileURLToPath(new URL('..', import.meta.url));
 const requiredOidc = [
@@ -18,6 +20,7 @@ const requiredOidc = [
 function runEnv(overrides = {}, unset = []) {
   const env = {
     ...process.env,
+    DOTENV_CONFIG_PATH: join(tmpdir(), 'ppi115-oidc-intentionally-missing.env'),
     NODE_ENV: 'test',
     AUTH_MODE: 'oidc',
     IDP_PROFILE_MODE: 'userinfo',
