@@ -10,3 +10,19 @@ export function isIsoDateOrNull(value) {
     && date.getUTCMonth() === month - 1
     && date.getUTCDate() === day;
 }
+
+export function isCompatibleCardResponse(data, expectedCode) {
+  const validStates = ['EMITIDO', 'ANULADO', 'SUSTITUIDO'];
+  return Boolean(
+    data
+    && typeof data === 'object'
+    && !Array.isArray(data)
+    && data.codigo === expectedCode
+    && validStates.includes(data.estado)
+    && typeof data.vigente === 'boolean'
+    && Object.hasOwn(data, 'fecha_emision')
+    && Object.hasOwn(data, 'fecha_vencimiento')
+    && isIsoDateOrNull(data.fecha_emision)
+    && isIsoDateOrNull(data.fecha_vencimiento)
+  );
+}
