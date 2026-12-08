@@ -7,7 +7,7 @@ Paquete de implementación inicial de Etapa 3 basado en los identificadores y di
 1. Requisitos: Docker Engine/Desktop con Docker Compose v2 y Node.js 20+ en el equipo desde el que se ejecutan los protocolos PNF.
 2. Generar secretos locales: `./infrastructure/scripts/init-local.sh`.
 3. Levantar el sistema y cargar la semilla: `./infrastructure/scripts/up-local.sh`.
-4. Abrir `http://localhost:8080` (Nginx queda enlazado solo a loopback en el laboratorio; no es un despliegue VPN/institucional). Health: `http://localhost:8080/api/v1/health`.
+4. Abrir `http://localhost:8080`. Por defecto Nginx queda enlazado solo a loopback; para habilitar una prueba controlada por VPN, revisar `docs/DESPLIEGUE_VPN_PRUEBA.md`.
 
 ## Pruebas
 
