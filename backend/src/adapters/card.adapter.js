@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 import { externalRequest } from './http-client.js';
 import { AppError } from '../utils/errors.js';
-import { isIsoDateOrNull } from '../utils/card-contract.js';
+import { isCompatibleCardResponse } from '../utils/card-contract.js';
 
 function stubFixture(cardCode) {
   let fixtures = {};
@@ -72,18 +72,7 @@ export async function getCardValidity(cardCode) {
       throw err;
     }
   }
-  const validStates = ['EMITIDO', 'ANULADO', 'SUSTITUIDO'];
-  const hasRequiredFields = data
-    && typeof data === 'object'
-    && data.codigo === cardCode
-    && validStates.includes(data.estado)
-    && typeof data.vigente === 'boolean'
-    && Object.hasOwn(data, 'fecha_emision')
-    && Object.hasOwn(data, 'fecha_vencimiento')
-    && isIsoDateOrNull(data.fecha_emision)
-    && isIsoDateOrNull(data.fecha_vencimiento);
-
-  if (!hasRequiredFields) {
+  if (!isCompatibleCardResponse(data, cardCode)) {
     throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'La API de carné devolvió un formato incompleto o incompatible con el contrato del Grupo 2.');
   }
   const remaining = data.fecha_vencimiento === null ? null : daysUntil(data.fecha_vencimiento);
