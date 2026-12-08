@@ -22,6 +22,10 @@ CARD_CA_CERT_PATH=/run/certs/grupo2-mkcert-ca.pem
 
 Copiar la CA de confianza a `certs/grupo2-mkcert-ca.pem` en el equipo del grupo. La carpeta `certs/` está excluida de Git. `init-local.sh` vuelve a generar `.env.runtime`/`.env.testing`; tras editar `.env`, ejecutar el script de nuevo para regenerarlos, sin cambiar ni mostrar secretos.
 
+### Relación entre identidad institucional y código del carné
+
+El identificador institucional (`users.institutional_id`, por ejemplo `ST24001`) no es el código impreso/QR del carné (`users.card_code`, por ejemplo `EM26001`). El endpoint del Grupo 2 requiere `card_code`. Antes de habilitar el adaptador REAL, cada usuario elegible debe tener su código del carné asociado localmente y validado. No copiar `institutional_id` en `card_code` ni asumir que ambos valores coinciden. Si `card_code` es nulo, Biblioteca rechaza la operación con `CARD_CODE_NOT_REGISTERED` en lugar de llamar a la API con un identificador incorrecto.
+
 **TLS:** el cliente HTTP de Biblioteca mantiene `rejectUnauthorized: true`. Instalar la CA pública mkcert del Grupo 2 en `certs/grupo2-mkcert-ca.pem`; no usar `NODE_TLS_REJECT_UNAUTHORIZED=0` ni desactivar la validación del certificado. El `-k` de los ejemplos del Grupo 2 es únicamente una prueba exploratoria, no una configuración de ejecución aceptable para Biblioteca.
 
 **Errores según el contrato:** `401` indica credencial ausente/inválida/revocada; `404` indica que no se encontró el carné; `422` aplica a endpoints de datos académicos que no corresponden a Biblioteca. Biblioteca no reintenta respuestas 4xx; el token se debe renovar con el Grupo 2 si se revoca.
