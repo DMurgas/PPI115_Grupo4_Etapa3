@@ -12,7 +12,7 @@ INSERT INTO users (user_id,institutional_id,identity_subject,full_name,email,use
  (1005,'DIR-001','sub-test-dir-001','Director Sintético 001','dir001@example.invalid','DIRECTOR','ACTIVE',NULL),
  (1006,'EMP-001','sub-test-emp-001','Empleado Sintético 001','emp001@example.invalid','EMPLEADO','ACTIVE',NULL),
  -- Usuario de prueba solicitado para el laboratorio; no tiene carné asociado.
- (1007,'VR24001','sub-test-vr24001','Estudiante de prueba VR24001','vr24001@ues.edu.sv','ESTUDIANTE','ACTIVE',NULL)
+ (1007,'VR24001','sub-test-vr24001','Estudiante de prueba VR24001','vr24001@ues.edu.sv','ESTUDIANTE','ACTIVE','CAR-VR24001')
 ON DUPLICATE KEY UPDATE identity_subject=VALUES(identity_subject),full_name=VALUES(full_name),email=VALUES(email),user_type=VALUES(user_type),status=VALUES(status),card_code=VALUES(card_code);
 
 INSERT IGNORE INTO user_roles (user_id,role_id) VALUES (1001,1),(1002,1),(1003,2),(1004,3),(1005,4),(1006,5),(1007,1);
