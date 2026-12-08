@@ -45,3 +45,8 @@ No se incluye `package-lock.json` porque el entorno de preparación no disponía
 La configuración inicial usa `DB_NAME=biblioteca_ues` (el DDL conserva el nombre fijado en la Etapa 2). En una instalación nueva, Compose inicializa el volumen con `database/schema.sql` y crea las cuentas separadas. Si ya existe un volumen MariaDB con la estructura de Etapa 2, no borre datos para forzar el DDL: haga respaldo y revise/aplique una sola vez `database/migrations/001_stage3_core_extensions.sql` con el administrador de BD.
 
 `./infrastructure/scripts/backup-db.sh` genera un respaldo local con permisos 0600; la carpeta `backups/` no se incluye en Git ni en el ZIP.
+
+
+### Usuario sintético adicional
+
+La semilla incorpora el usuario local de laboratorio `VR24001` (`vr24001@ues.edu.sv`) con tipo y rol `ESTUDIANTE`. Tiene `identity_subject=sub-test-vr24001` para permitir generar un token de desarrollo cuando `AUTH_MODE=stub`. No se crea una cuenta ni contraseña en el IdP institucional. Su `card_code` queda en `NULL` porque no se proporcionó un código de carné de prueba; las operaciones que requieren validar carné deben esperar a que se asocie un carné válido. La semilla restaura este usuario junto con los demás fixtures y no modifica el volumen de base de datos por sí misma.
