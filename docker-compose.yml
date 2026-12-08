@@ -1,0 +1,148 @@
+name: ppi115-biblioteca-g04
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Copie .env y genere secretos}
+      MARIADB_DATABASE: ${DB_NAME:-biblioteca_ues}
+      DB_PASSWORD: ${DB_PASSWORD:?Configure DB_PASSWORD}
+      DB_SEED_PASSWORD: ${DB_SEED_PASSWORD:?Configure DB_SEED_PASSWORD}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/init/10-create-runtime-users.sh:/docker-entrypoint-initdb.d/10-create-runtime-users.sh:ro
+    ports:
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p$${MARIADB_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [biblioteca-net]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --appendonly yes
+        --user default off
+        --user "$$REDIS_USERNAME" on ">$$REDIS_PASSWORD" "~$${REDIS_KEY_PREFIX}:*"
+        +get +getdel +set +del +exists +expire +pexpire +ttl +pttl +ping +quit +hello '+client|setinfo'
+    environment:
+      REDIS_USERNAME: ${REDIS_USERNAME:-biblioteca_app}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Configure REDIS_PASSWORD}
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-biblioteca}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --user \"$$REDIS_USERNAME\" -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [biblioteca-net]
+
+  app1:
+    build:
+      context: ./backend
+      target: runtime
+    restart: unless-stopped
+    env_file: .env.runtime
+    environment:
+      NODE_ID: biblioteca-nodo-1
+      APP_PORT: "3000"
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
+    volumes: [./certs:/run/certs:ro]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["127.0.0.1:3001:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [biblioteca-net]
+
+  app2:
+    build:
+      context: ./backend
+      target: runtime
+    restart: unless-stopped
+    env_file: .env.runtime
+    environment:
+      NODE_ID: biblioteca-nodo-2
+      APP_PORT: "3000"
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
+    volumes: [./certs:/run/certs:ro]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["127.0.0.1:3002:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [biblioteca-net]
+
+  app3:
+    build:
+      context: ./backend
+      target: runtime
+    restart: unless-stopped
+    env_file: .env.runtime
+    environment:
+      NODE_ID: biblioteca-nodo-3
+      APP_PORT: "3000"
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
+    volumes: [./certs:/run/certs:ro]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["127.0.0.1:3003:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [biblioteca-net]
+
+  test-runner:
+    build:
+      context: ./backend
+      target: testing
+    profiles: ["testing"]
+    restart: "no"
+    env_file: .env.testing
+    environment:
+      NODE_ID: biblioteca-test-runner
+      APP_PORT: "3000"
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
+    volumes: [./certs:/run/certs:ro]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [biblioteca-net]
+    command: ["node", "--version"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [app1, app2, app3]
+    ports: ["127.0.0.1:8080:80"]
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    networks: [biblioteca-net]
+
+volumes:
+  mariadb_data:
+  redis_data:
+
+networks:
+  biblioteca-net:
+    driver: bridge

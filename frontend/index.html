@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173b58">
+  <meta name="description" content="Sistema de Biblioteca Universitaria - Universidad de El Salvador">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <title>Biblioteca Universitaria | UES</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">B</div><div><strong>Biblioteca Universitaria</strong><small>Universidad de El Salvador · Grupo 4</small></div></div>
+      <div class="user-area"><span id="current-user" class="user-name">Sin sesión</span><button id="logout-button" class="button button-quiet hidden" type="button">Cerrar sesión</button></div>
+    </header>
+    <main id="app-main">
+      <section id="login-view" class="login-layout">
+        <div class="login-copy">
+          <span class="eyebrow">PPI115 · Sistema de Biblioteca Universitaria</span>
+          <h1>Encuentra conocimiento.<br><em>Reserva tu material.</em></h1>
+          <p>Consulta el catálogo bibliográfico y accede a los servicios de biblioteca de la sede universitaria.</p>
+          <div class="login-panel">
+            <h2>Iniciar sesión</h2>
+            <p class="muted">El inicio institucional se habilitará al recibir la configuración OIDC del ecosistema. Para el laboratorio puedes utilizar una identidad sintética.</p>
+            <label for="demo-user">Usuario de prueba</label>
+            <select id="demo-user">
+              <option value="EST-001">Estudiante · EST-001</option>
+              <option value="DOC-001">Docente · DOC-001</option>
+              <option value="BIB-001">Bibliotecario · BIB-001</option>
+              <option value="DIR-001">Director · DIR-001</option>
+              <option value="EST-002">Estudiante con multa · EST-002</option>
+            </select>
+            <button id="demo-login" class="button button-primary button-full" type="button">Entrar al entorno de laboratorio</button>
+            <button id="oidc-login" class="button button-outline button-full" type="button">Iniciar sesión institucional</button>
+            <p id="login-message" class="form-message" role="status"></p>
+            <small class="warning-note">El acceso de laboratorio no es autenticación institucional y debe permanecer deshabilitado en producción.</small>
+          </div>
+        </div>
+        <aside class="login-art">
+          <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+          <div class="book-stack"><div class="book book-a"></div><div class="book book-b"></div><div class="book book-c"></div><div class="book book-d"></div></div>
+          <div class="art-caption"><strong>Conocimiento abierto</strong><span>Catálogo · Reservas · Préstamos</span></div>
+        </aside>
+      </section>
+
+      <section id="workspace" class="hidden">
+        <div class="welcome-row"><div><span class="eyebrow">Servicios bibliotecarios</span><h1 id="welcome-title">Catálogo bibliográfico</h1><p class="muted">Busca por título, autor, código o área temática.</p></div><div class="node-pill"><span class="pulse"></span> Servicio distribuido</div></div>
+        <nav class="tabs" aria-label="Secciones de Biblioteca">
+          <button class="tab active" data-view="catalog-view">Catálogo</button>
+          <button class="tab" data-view="reservations-view">Mis reservas</button>
+          <button class="tab staff-tab hidden" data-view="staff-view">Operación bibliotecaria</button>
+        </nav>
+        <section id="catalog-view" class="view-panel">
+          <form id="search-form" class="searchbar"><span class="search-icon">⌕</span><input id="search-query" maxlength="120" placeholder="Ej. Sistemas Distribuidos, Redes, autor..." autocomplete="off"><button class="button button-primary" type="submit">Buscar</button></form>
+          <div id="catalog-meta" class="muted results-meta"></div>
+          <div id="catalog-results" class="book-grid"><div class="empty-state">Inicia una búsqueda para consultar el catálogo.</div></div>
+        </section>
+        <section id="reservations-view" class="view-panel hidden">
+          <div class="section-heading"><div><h2>Mis reservas</h2><p class="muted">Reservas realizadas en línea o con asistencia de Biblioteca.</p></div><button id="refresh-reservations" class="button button-outline">Actualizar</button></div>
+          <div id="reservation-results" class="table-wrap"><div class="empty-state">No hay información cargada.</div></div>
+        </section>
+        <section id="staff-view" class="view-panel hidden">
+          <div class="staff-grid">
+            <article class="form-card"><span class="eyebrow">CU-02 · Reserva presencial</span><h2>Registrar reserva</h2><form id="staff-reservation-form"><label>Identificador del usuario</label><input name="institutional_id" placeholder="EST-001" required><label>ID del material</label><input name="material_id" type="number" min="1" placeholder="3001" required><button class="button button-primary" type="submit">Registrar reserva</button><p class="form-message" id="staff-reservation-message"></p></form></article>
+            <article class="form-card"><span class="eyebrow">CU-03 · Préstamo</span><h2>Registrar préstamo</h2><form id="loan-form"><label>Identificador del usuario</label><input name="institutional_id" placeholder="EST-001" required><label>Código del ejemplar</label><input name="copy_code" placeholder="COP-001" required><label>Modalidad</label><select name="loan_type"><option value="INTERNAL">Interno / sala</option><option value="EXTERNAL">Externo</option></select><label>Fecha y hora de vencimiento</label><input name="due_at" type="datetime-local" required><p class="muted tiny">La fecha límite debe ser definida por el personal bibliotecario conforme a la política aprobada.</p><button class="button button-primary" type="submit">Registrar préstamo</button><p class="form-message" id="loan-message"></p></form></article>
+            <article class="form-card"><span class="eyebrow">CU-04 · Devolución</span><h2>Registrar devolución</h2><form id="return-form"><label>Código del préstamo</label><input name="loan_code" placeholder="LOAN-..." required><label>Observaciones del estado</label><textarea name="condition_notes" maxlength="500" rows="3" placeholder="Opcional"></textarea><button class="button button-primary" type="submit">Registrar devolución</button><p class="form-message" id="return-message"></p></form></article>
+          </div>
+        </section>
+      </section>
+    </main>
+    <footer><span>Universidad de El Salvador · PPI115 · Grupo 4</span><span>Prototipo de Etapa 3 · Entorno de laboratorio</span></footer>
+  </div>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

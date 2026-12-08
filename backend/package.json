@@ -1,0 +1,42 @@
+{
+  "name": "ppi115-biblioteca-g04-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend del Sistema de Biblioteca Universitaria - PPI115 Grupo 4",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/scripts-seed.js",
+    "test": "node --test --test-reporter=spec tests/*.test.js",
+    "test:st": "node --test --test-reporter=spec tests/st-suites.test.js",
+    "reset:test": "node src/reset-test-data.js",
+    "test:pnf01": "node ../tests/pnf/pnf-01-concurrency.js",
+    "test:pnf02": "node ../tests/pnf/pnf-02-failover.js",
+    "test:pnf06": "node ../tests/pnf/pnf-06-revocation.js",
+    "token:dev": "node src/mint-dev-token.js",
+    "job:overdue": "node src/jobs/overdue-notifications.js",
+    "test:st01": "node --test --test-reporter=spec --test-name-pattern='ST-01' tests/st-suites.test.js",
+    "test:st02": "node --test --test-reporter=spec --test-name-pattern='ST-02' tests/st-suites.test.js",
+    "test:st04": "node --test --test-reporter=spec --test-name-pattern='ST-04' tests/st-suites.test.js",
+    "test:st07": "node --test --test-reporter=spec --test-name-pattern='ST-07' tests/st-suites.test.js",
+    "test:st10": "node --test --test-reporter=spec --test-name-pattern='ST-10' tests/st-suites.test.js"
+  },
+  "dependencies": {
+    "supertest": "7.0.0",
+    "axios": "1.7.9",
+    "compression": "1.7.4",
+    "cors": "2.8.5",
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
+    "express-rate-limit": "7.5.0",
+    "helmet": "8.0.0",
+    "jose": "5.9.6",
+    "mysql2": "3.12.0",
+    "redis": "4.7.0",
+    "zod": "3.24.1"
+  }
+}

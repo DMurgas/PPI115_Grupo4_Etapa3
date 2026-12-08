@@ -1,0 +1,10 @@
+﻿suite_id,dataset_id,case_reference,scenario,synthetic_input,initial_state,expected_http,expected_result,expected_error,auth_case,execution_status,notes
+ST-02,DS-02.01,ST-02.01,Usuario reconocido,IdP user=EST-001,IdP activo; cuenta activa y asignación de rol,302/200,Flujo OIDC concluye y Biblioteca crea sesión válida,N/A,No,DISEÑADO,302 corresponde a redirección al IdP; callback exitoso debe establecer contexto.
+ST-02,DS-02.02,ST-02.02,Usuario no reconocido/no autorizado,Identidad sin registro o sin acceso,IdP responde identidad no admitida,403,No se crea sesión con permisos de Biblioteca,IDENTITY_NOT_AUTHORIZED,No,DISEÑADO,La respuesta exacta del IdP se debe mapear al flujo institucional.
+ST-02,DS-02.03,ST-02.03,Token ausente,Sin token,Endpoint protegido,401,Acceso rechazado,TOKEN_MISSING,Sí,DISEÑADO,Control de autenticación.
+ST-02,DS-02.04,ST-02.04,Token expirado,exp vencida,Endpoint protegido,401,Se solicita nueva autenticación,TOKEN_EXPIRED,Sí,DISEÑADO,Control de autenticación.
+ST-02,DS-02.05,ST-02.05,Token manipulado,Firma/claims inválidos,Endpoint protegido,401,Solicitud rechazada,TOKEN_INVALID,Sí,DISEÑADO,Control de autenticación.
+ST-02,DS-02.06,ST-02.06,Sesión atendida por otro nodo,Login en N1; petición posterior en N2,Redis común disponible; al menos dos nodos activos,200,Sesión válida reconocida por nodo distinto,N/A,No,DISEÑADO_NO_VALIDADO_EN_LAB,La carpeta del Integrante 1 declara que el laboratorio no demostró persistencia real multi-nodo.
+ST-02,DS-02.07,ST-02.07,Redis no disponible,Redis mode=DOWN,Usuario autenticado previamente,503,No se crea sesión local alternativa; acceso protegido cerrado,SESSION_STORE_UNAVAILABLE,No,DISEÑADO,Comportamiento seguro.
+ST-02,DS-02.08,ST-02.08,IdP no disponible,IdP mode=TIMEOUT,Nuevo proceso de login,503,No se establece sesión nueva,IDENTITY_PROVIDER_UNAVAILABLE,No,DISEÑADO,Timeout controlado.
+ST-02,DS-02.09,ST-02.09,Usuario con identidad pero rol insuficiente,Token válido de usuario no autorizado a acción,RBAC configurado,403,Acción protegida denegada,INSUFFICIENT_ROLE,Sí,DISEÑADO,Separar autenticación de autorización.

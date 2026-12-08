@@ -1,0 +1,274 @@
+openapi: 3.0.3
+info:
+  title: API — Sistema de Biblioteca Universitaria, Grupo 4
+  version: 0.1.0
+  description: >-
+    Contrato de implementación inicial de Etapa 3. Los endpoints externos de las
+    contrapartes no se definen aquí; sus rutas y credenciales siguen pendientes de
+    confirmación oficial.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Balanceador local de laboratorio
+security: []
+paths:
+  /health:
+    get:
+      summary: Health check de API, MariaDB y Redis
+      responses:
+        '200': { description: API y dependencias disponibles }
+        '503': { description: API degradada por dependencia no disponible }
+  /health/live:
+    get:
+      summary: Liveness de un Nodo de Aplicación
+      responses:
+        '200': { description: Proceso activo }
+  /auth/login:
+    get:
+      summary: Inicio de sesión OIDC Authorization Code + PKCE
+      responses:
+        '302': { description: Redirección al IdP configurado }
+        '409': { description: OIDC deshabilitado en modo stub de laboratorio }
+        '503': { description: Configuración o IdP no disponible }
+  /auth/callback:
+    get:
+      summary: Callback OIDC
+      parameters:
+        - in: query
+          name: code
+          schema: { type: string }
+        - in: query
+          name: state
+          required: true
+          schema: { type: string }
+      responses:
+        '303': { description: Regresa a la PWA con access token en fragmento URL }
+        '400': { description: State/código inválido }
+        '401': { description: Respuesta OIDC no válida }
+        '503': { description: IdP o Almacén de Sesiones no disponible }
+  /auth/dev-token:
+    post:
+      summary: Emite token sintético local (solo laboratorio)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [institutional_id]
+              properties:
+                institutional_id: { type: string, example: EST-001 }
+      responses:
+        '200': { description: Token de laboratorio emitido }
+        '404': { description: Usuario semilla no encontrado }
+        '404': { description: Ruta deshabilitada fuera del modo stub }
+  /auth/me:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: Datos locales de la identidad autenticada
+      responses:
+        '200': { description: Usuario autenticado y roles locales }
+        '401': { description: Token ausente, expirado, inválido o revocado }
+        '403': { description: Identidad no registrada o no autorizada }
+        '503': { description: Almacén de Sesiones no disponible }
+  /auth/logout:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: Cierra sesión y revoca el jti en Redis compartido
+      responses:
+        '200': { description: Token revocado }
+        '401': { description: Sesión no válida }
+        '503': { description: No se pudo completar revocación }
+  /catalogo:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: Consultar y buscar catálogo bibliográfico (CU-01)
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 120 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Resultados del catálogo y metadatos de paginación }
+        '400': { description: Parámetros inválidos }
+        '401': { description: Token ausente/no válido }
+        '403': { description: Rol sin permiso }
+        '503': { description: MariaDB no disponible }
+  /catalogo/{materialId}:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: Consultar detalle de material bibliográfico (CU-01)
+      parameters:
+        - in: path
+          name: materialId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Detalle del material, autoría y ejemplares disponibles }
+        '404': { description: Material inexistente }
+        '401': { description: Token ausente/no válido }
+        '403': { description: Rol sin permiso }
+  /reservas:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: Registrar reserva en línea (CU-02)
+      description: Solo Estudiante y Docente. La reserva queda vinculada a un ejemplar específico.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [material_id]
+              properties:
+                material_id: { type: integer, example: 3001 }
+      responses:
+        '201': { description: Reserva registrada; incluye estado de solicitud de notificación }
+        '400': { description: Payload inválido }
+        '401': { description: Token ausente/no válido }
+        '403': { description: Rol sin permiso }
+        '404': { description: Material inexistente }
+        '409': { description: Ejemplar no disponible o duplicidad }
+        '422': { description: Carné no vigente, usuario no elegible o estudiante insolvente }
+        '503': { description: Dependencia no disponible o solvencia no confirmada }
+  /reservas/presencial:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: Registrar reserva presencial por bibliotecario (CU-02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [institutional_id, material_id]
+              properties:
+                institutional_id: { type: string, example: EST-001 }
+                material_id: { type: integer, example: 3001 }
+      responses:
+        '201': { description: Reserva presencial registrada }
+        '400': { description: Payload inválido }
+        '401': { description: Token ausente/no válido }
+        '403': { description: Requiere rol Bibliotecario }
+        '404': { description: Usuario/material no encontrado }
+        '409': { description: Ejemplar no disponible }
+        '422': { description: Condiciones de negocio no satisfechas }
+        '503': { description: Dependencia no disponible }
+  /reservas/mias:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: Consultar reservas del usuario autenticado
+      responses:
+        '200': { description: Reservas vinculadas al usuario autenticado }
+        '401': { description: Token ausente/no válido }
+  /bibliotecario/prestamos:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: Registrar préstamo interno o externo (CU-03)
+      description: Solo Bibliotecario. Valida identidad, tipo de usuario, carné, solvencia y disponibilidad.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [institutional_id, copy_code, loan_type, due_at]
+              properties:
+                institutional_id: { type: string, example: EST-001 }
+                copy_code: { type: string, example: COP-001 }
+                loan_type: { type: string, enum: [INTERNAL, EXTERNAL] }
+                due_at: { type: string, format: date-time }
+      responses:
+        '201': { description: Préstamo creado y ejemplar marcado ON_LOAN }
+        '400': { description: Payload o fecha inválida }
+        '401': { description: Token ausente/no válido }
+        '403': { description: Requiere rol Bibliotecario }
+        '404': { description: Ejemplar inexistente }
+        '409': { description: Ejemplar no disponible o conflicto de concurrencia }
+        '422': { description: Usuario no elegible, carné vencido, vigencia externa menor de 15 días o insolvente }
+        '503': { description: MariaDB o dependencia externa no disponible }
+  /bibliotecario/devoluciones:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: Registrar devolución de préstamo (CU-04)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [loan_code]
+              properties:
+                loan_code: { type: string, example: LOAN-... }
+                condition_notes: { type: string, maxLength: 500, nullable: true }
+      responses:
+        '201': { description: Devolución registrada; multa según confirmación de Colecturía o pendiente externo }
+        '400': { description: Payload inválido }
+        '401': { description: Token ausente/no válido }
+        '403': { description: Requiere rol Bibliotecario }
+        '404': { description: Préstamo inexistente }
+        '409': { description: Préstamo ya devuelto o conflicto de concurrencia }
+        '503': { description: MariaDB no disponible }
+  /multas:
+    get:
+      security: [{ ServiceBearerAuth: [] }]
+      summary: Consulta de multas bibliotecarias pendientes para Grupo 2 (INT-08)
+      parameters:
+        - in: query
+          name: identificador
+          required: true
+          schema: { type: string, example: EST-002 }
+      responses:
+        '200':
+          description: Contrato GET solicitado por el Grupo 2
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [solvente, multas]
+                properties:
+                  solvente: { type: boolean }
+                  multas:
+                    type: array
+                    items:
+                      type: object
+                      required: [concepto, monto]
+                      properties:
+                        concepto: { type: string }
+                        monto: { type: number, format: double }
+        '400': { description: Identificador ausente/invalid }
+        '401': { description: Credencial M2M ausente o no válida }
+        '404': { description: Identificador institucional no encontrado }
+        '503': { description: Base de datos no disponible }
+  /integraciones/multas/consulta:
+    post:
+      security: [{ ServiceBearerAuth: [] }]
+      summary: Consulta INT-08 propuesta en Etapa 2 (conservada por compatibilidad)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identificador]
+              properties:
+                identificador: { type: string, example: EST-002 }
+      responses:
+        '200': { description: Respuesta con success/data y detalle de multas }
+        '400': { description: Payload inválido }
+        '401': { description: Credencial M2M ausente/no válida }
+        '503': { description: Base de datos no disponible }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ServiceBearerAuth:
+      type: http
+      scheme: bearer
+      description: Credencial M2M svc_biblioteca_* entregada al consumidor por canal privado.

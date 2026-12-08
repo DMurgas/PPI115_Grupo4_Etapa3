@@ -1,0 +1,15 @@
+﻿suite_id,dataset_id,case_reference,scenario,synthetic_input,initial_state,expected_http,expected_result,expected_error,auth_case,execution_status,notes
+ST-07,DS-07.01,ST-07.01,Reserva web válida,EST-001; CAR-001; solvencia favorable; MAT-001,Usuario autorizado y recurso disponible,201,Reserva registrada y solicitud de notificación generada,N/A,No,DISEÑADO,Escenario ST-07-01.
+ST-07,DS-07.02,ST-07.02,Reserva presencial válida,EST-001; registro por BIB-001,Bibliotecario autenticado; usuario y material válidos,201,Reserva registrada con canal IN_PERSON,N/A,No,DISEÑADO,Escenario ST-07-02.
+ST-07,DS-07.03,ST-07.03,Usuario inexistente,institutional_id=EST-999,No existe usuario local asociado,404,No reserva creada,USER_NOT_FOUND,No,DISEÑADO,Escenario ST-07-03.
+ST-07,DS-07.04,ST-07.04,Carné inválido/vencido,card_status=EXPIRED,Atributo institucional no vigente,422,Reserva rechazada,CARD_EXPIRED,No,DISEÑADO,Escenario ST-07-04.
+ST-07,DS-07.05,ST-07.05,Estudiante insolvente,INT-02 devuelve NOT_SOLVENT,Colecturía responde válidamente con estado no solvente,422,No reserva confirmada,STUDENT_NOT_SOLVENT,No,DISEÑADO,Escenario ST-07-05; no asumir solvencia favorable.
+ST-07,DS-07.14,ST-07.14,Colecturía no disponible durante la reserva,INT-02 devuelve timeout/503,No se obtiene confirmación de solvencia,503,No se confirma reserva; el sistema no presume solvencia favorable,SOLVENCY_UNAVAILABLE,No,DISEÑADO,Comportamiento final pendiente de regla operativa y contrato de INT-02.
+ST-07,DS-07.06,ST-07.06,Ejemplar no disponible,copy_status=ON_LOAN/RESERVED,Material sin ejemplar disponible,409,Reserva no confirmada,COPY_NOT_AVAILABLE,No,DISEÑADO,Escenario ST-07-06.
+ST-07,DS-07.07,ST-07.07,Ejemplar inexistente,copy/material no encontrado,Identificador inválido,404,No se crea reserva,COPY_NOT_FOUND,No,DISEÑADO,Escenario ST-07-07.
+ST-07,DS-07.08,ST-07.08,Fallo al guardar reserva,MariaDB desconectada antes de COMMIT,Estado inicial capturado,503,ROLLBACK; no reserva parcial,DATABASE_UNAVAILABLE,No,DISEÑADO,Escenario ST-07-08.
+ST-07,DS-07.09,ST-07.09,Mensajería no disponible,INT-04 timeout,Reserva puede persistirse,201,Reserva permanece confirmada; notificación se registra pendiente/fallida,NOTIFICATION_UNAVAILABLE,No,DISEÑADO,Escenario ST-07-09.
+ST-07,DS-07.10,ST-07.10,Token ausente,Sin token,Reserva web protegida,401,No se registra reserva,TOKEN_MISSING,Sí,DISEÑADO,401.
+ST-07,DS-07.11,ST-07.11,Token expirado,Token expirado,Reserva web protegida,401,No se registra reserva,TOKEN_EXPIRED,Sí,DISEÑADO,401.
+ST-07,DS-07.12,ST-07.12,Token manipulado,Firma inválida,Reserva web protegida,401,No se registra reserva,TOKEN_INVALID,Sí,DISEÑADO,401.
+ST-07,DS-07.13,ST-07.13,Estudiante intenta reserva presencial de Bibliotecario,Token Estudiante llama operación staff,Identidad válida sin rol Bibliotecario,403,Acceso denegado,INSUFFICIENT_ROLE,Sí,DISEÑADO,403.

@@ -1,0 +1,12 @@
+﻿suite_id,dataset_id,case_reference,scenario,synthetic_input,initial_state,expected_http,expected_result,expected_error,auth_case,execution_status,notes
+ST-01,DS-01.01,ST-01.01,Búsqueda válida,q=Sistemas Distribuidos,Material LIB-001 activo y visible,200,Lista incluye LIB-001,N/A,No,DISEÑADO,Camino feliz del catálogo.
+ST-01,DS-01.02,ST-01.02,Búsqueda sin resultados,q=NoExiste-XYZ,Catálogo disponible,200,items=[] y total=0,N/A,No,DISEÑADO,Resultado vacío no es error.
+ST-01,DS-01.03,ST-01.03,Material inexistente,GET materialId=999999,No existe materialId,404,No se presenta un material inexistente,RESOURCE_NOT_FOUND,No,DISEÑADO,Acceso directo a un identificador inexistente.
+ST-01,DS-01.04,ST-01.04,Criterio inválido,q=<cadena fuera de longitud permitida>,Entrada sobrepasa límite documentado,400,Solicitud rechazada sin consulta costosa,INVALID_REQUEST,No,DISEÑADO,El límite de longitud debe coincidir con validación API.
+ST-01,DS-01.05,ST-01.05,Sesión válida,Token válido; identidad EST-001,Redis operativo; sesión activa,200,Consulta permitida según permisos,N/A,No,DISEÑADO,Operación protegida cuando aplique autenticación.
+ST-01,DS-01.06,ST-01.06,Token ausente,Sin Authorization header,Endpoint protegido,401,No se consulta información protegida,TOKEN_MISSING,Sí,DISEÑADO,Caso 401 independiente.
+ST-01,DS-01.07,ST-01.07,Token expirado,Token con exp anterior a now,Endpoint protegido; Redis operativo,401,Solicitar autenticación nuevamente,TOKEN_EXPIRED,Sí,DISEÑADO,Caso 401 independiente.
+ST-01,DS-01.08,ST-01.08,Token manipulado,Firma o claims modificados,Endpoint protegido,401,Solicitud rechazada sin datos,TOKEN_INVALID,Sí,DISEÑADO,Caso 401 independiente.
+ST-01,DS-01.09,ST-01.09,Rol sin permiso,Token válido rol no permitido,Identidad válida; permiso insuficiente,403,No se entrega función o dato restringido,INSUFFICIENT_ROLE,Sí,DISEÑADO,Caso 403 separado de 401.
+ST-01,DS-01.10,ST-01.10,MariaDB no disponible,DB mode=DOWN,Conexión a BD interrumpida,503,Mensaje controlado; no presentar datos parciales,DEPENDENCY_UNAVAILABLE,No,DISEÑADO,Falla real de infraestructura se complementa con PNF-02.
+ST-01,DS-01.11,ST-01.11,Nodo de aplicación caído,App node=N2 DOWN,Nginx y otros nodos activos,N/A,Nginx excluye nodo fallido y nodos restantes atienden,N/A,No,PNF-02,No es dataset de API; prueba de infraestructura.

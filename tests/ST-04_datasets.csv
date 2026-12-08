@@ -1,0 +1,18 @@
+﻿suite_id,dataset_id,case_reference,scenario,synthetic_input,initial_state,expected_http,expected_result,expected_error,auth_case,execution_status,notes
+ST-04,DS-04.01,ST-04.01,Préstamo interno válido,EST-001; CAR-001 vigente; copy=AVAILABLE; INTERNAL,Usuario elegible y solvencia favorable,201,Préstamo creado; ejemplar ON_LOAN,N/A,No,DISEÑADO,Camino feliz.
+ST-04,DS-04.02,ST-04.02,Préstamo externo válido,EST-001; días restantes=16; EXTERNAL,Carné vigente por más del mínimo; ejemplar disponible,201,Préstamo EXTERNAL creado,N/A,No,DISEÑADO,Frontera superior incluida.
+ST-04,DS-04.03,ST-04.03,Carné vencido,card_status=EXPIRED,Usuario existe; ejemplar disponible,422,No crea préstamo ni cambia ejemplar,CARD_EXPIRED,No,DISEÑADO,Validar atributo real proporcionado por INT-05/IdP.
+ST-04,DS-04.04,ST-04.04,Préstamo externo con 14 días de vigencia,days_until_expiry=14; EXTERNAL,Resto de condiciones válidas,422,Rechaza modalidad EXTERNAL,CARD_VALIDITY_BELOW_15_DAYS,No,DISEÑADO,Límite inferior: 14 días.
+ST-04,DS-04.05,ST-04.05,Préstamo externo con 15 días de vigencia,days_until_expiry=15; EXTERNAL,Resto de condiciones válidas,201,Acepta modalidad EXTERNAL,N/A,No,DISEÑADO,Límite exacto: 15 días.
+ST-04,DS-04.06,ST-04.06,Préstamo externo con 16 días de vigencia,days_until_expiry=16; EXTERNAL,Resto de condiciones válidas,201,Acepta modalidad EXTERNAL,N/A,No,DISEÑADO,Límite superior de control.
+ST-04,DS-04.07,ST-04.07,Préstamo interno con 14 días de vigencia,days_until_expiry=14; INTERNAL,Resto de condiciones válidas,201,Permite interno si no hay otra restricción,N/A,No,DISEÑADO,"La regla restringe EXTERNAL, no INTERNAL."
+ST-04,DS-04.08,ST-04.08,Empleado universitario,user_type=EMPLEADO,Usuario identificado; copy disponible,422,Préstamo rechazado,USER_TYPE_NOT_ELIGIBLE,No,DISEÑADO,Mapear respuesta al catálogo definitivo de errores.
+ST-04,DS-04.09,ST-04.09,Estudiante insolvente,solvency=NOT_SOLVENT,Respuesta válida INT-02,422,No se registra préstamo,STUDENT_NOT_SOLVENT,No,DISEÑADO,No asumir solvencia favorable.
+ST-04,DS-04.10,ST-04.10,Ejemplar no disponible,copy_status=ON_LOAN,Existe préstamo activo,409,No se duplica préstamo activo,COPY_NOT_AVAILABLE,No,DISEÑADO,Incluye control por DDL y transacción.
+ST-04,DS-04.11,ST-04.11,Identidad de usuario ausente/inconsistente,institutional_id vacío/no vinculado,Sesión válida pero identidad de negocio no resuelta,422,No se crea préstamo,USER_IDENTITY_UNRESOLVED,No,DISEÑADO,Distinguir de ausencia de token (401).
+ST-04,DS-04.12,ST-04.12,MariaDB no disponible,DB mode=DOWN,Operación de préstamo iniciada,503,Rollback/no se confirma préstamo,DATABASE_UNAVAILABLE,No,DISEÑADO,Falla real complementa PNF-02.
+ST-04,DS-04.13,ST-04.13,Token ausente,Sin token,Endpoint protegido,401,No ejecuta préstamo,TOKEN_MISSING,Sí,DISEÑADO,Caso 401 separado.
+ST-04,DS-04.14,ST-04.14,Token expirado,Token exp anterior a now,Endpoint protegido,401,No ejecuta préstamo,TOKEN_EXPIRED,Sí,DISEÑADO,Caso 401 independiente.
+ST-04,DS-04.15,ST-04.15,Token manipulado,Firma JWT inválida o claims alterados,Endpoint protegido,401,No ejecuta préstamo,TOKEN_INVALID,Sí,DISEÑADO,Caso 401 independiente.
+ST-04,DS-04.16,ST-04.16,Cliente sin rol Bibliotecario,Token válido rol Estudiante/Docente,Endpoint de registro de préstamo,403,No se crea préstamo,INSUFFICIENT_ROLE,Sí,DISEÑADO,Caso 403 separado.
+ST-04,DS-04.17,ST-04.17,Dos solicitudes concurrentes en nodos distintos,Dos POST mismo copy_id simultáneamente,Dos nodos activos; copy AVAILABLE,201 + 409,Solo un préstamo ACTIVE y un ejemplar ON_LOAN,RESOURCE_CONFLICT,No,DISEÑADO,Requiere PNF-01/entorno de dos nodos.

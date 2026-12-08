@@ -1,0 +1,21 @@
+import { env } from '../config/env.js';
+import { externalRequest } from './http-client.js';
+import { AppError } from '../utils/errors.js';
+
+export async function requestNotification({ recipient, subject, body, correlationId }) {
+  if (env.MESSAGING_MODE === 'stub') {
+    if (process.env.MESSAGING_STUB_FAILURE === '1') throw new AppError(503, 'DEPENDENCY_UNAVAILABLE', 'Stub de Mensajería configurado para simular indisponibilidad.');
+    return { accepted: true, message_id: `MSG-STUB-${correlationId.slice(-12)}` };
+  }
+  if (!env.MESSAGING_SEND_PATH) throw new AppError(503, 'DEPENDENCY_NOT_CONFIGURED', 'INT-04 requiere que Grupo 7 confirme la ruta de Mensajería.');
+  const data = await externalRequest({
+    interfaceId: 'INT-04 Mensajería', method: 'POST',
+    url: `${env.MESSAGING_BASE_URL}${env.MESSAGING_SEND_PATH}`,
+    token: env.MESSAGING_API_TOKEN,
+    caPath: env.MESSAGING_CA_CERT_PATH,
+    correlationId,
+    data: { destinatarios: [recipient], asunto: subject, cuerpo: body }
+  });
+  if (typeof data.accepted !== 'boolean') throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'Mensajería no devolvió el estado de aceptación.');
+  return data;
+}

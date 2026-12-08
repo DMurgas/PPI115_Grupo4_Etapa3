@@ -1,0 +1,26 @@
+HOTFIX ET3-DB-01 — MariaDB 10.11
+
+1. Cierra/para la pila de Biblioteca desde la carpeta raíz del proyecto:
+   docker compose down
+
+2. Copia el contenido de este ZIP sobre la carpeta raíz PPI115_Grupo4_Etapa3,
+   conservando las rutas. Acepta reemplazar los archivos indicados. NO reemplaces .env.
+
+3. Como el primer intento dejó una inicialización SQL incompleta en el volumen local,
+   y todavía es un entorno nuevo de laboratorio sin datos de usuarios, elimina SOLO
+   el volumen de MariaDB de este proyecto (esto borra la BD local de laboratorio):
+   docker volume ls --filter name=ppi115-biblioteca-g04_mariadb_data
+   docker volume rm ppi115-biblioteca-g04_mariadb_data
+
+   Si el nombre no coincide exactamente, copia el nombre exacto que devuelva `docker volume ls`.
+   NO elimines el volumen Redis. NO uses `docker compose down -v`.
+
+4. Vuelve a iniciar:
+   bash infrastructure/scripts/up-local.sh
+
+5. Comprueba:
+   docker compose ps
+
+El hotfix cambia active_copy_id y pending_loan_id de columnas generadas a columnas
+ordinarias con CHECK + UNIQUE, y los Servicios de Dominio mantienen esos campos
+dentro de las mismas transacciones. El snapshot schema.etapa2-original.sql no se modifica.

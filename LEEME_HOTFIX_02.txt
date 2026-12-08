@@ -1,0 +1,31 @@
+HOTFIX MARIADB 02 - PPI115 GRUPO 4
+
+CAUSA:
+MariaDB 10.11 no permite que un CHECK haga referencia a columnas FK que tienen
+ON UPDATE CASCADE, porque la comprobacion no puede ejecutarse durante las
+actualizaciones en cascada.
+
+CAMBIOS:
+- Se eliminan los CHECK chk_reservations_active_copy, chk_loans_active_copy y
+  chk_renewals_pending_loan, que referenciaban columnas FK.
+- active_copy_id y pending_loan_id permanecen como columnas normales.
+- Se conservan UNIQUE y se agregan/usan FK dedicadas para validar los punteros.
+- Los Servicios de Dominio mantienen estos punteros y estados en la misma transaccion.
+- Se mantienen CHECK que solo usan columnas locales no FK.
+
+APLICACION:
+1. Extraer el contenido del ZIP sobre la raiz PPI115_Grupo4_Etapa3, reemplazando
+   archivos existentes.
+2. No reemplazar ni borrar .env, .env.runtime ni .env.testing.
+3. Desde Git Bash, en la raiz del proyecto:
+      docker compose down
+      docker volume rm ppi115-biblioteca-g04_mariadb_data
+      bash infrastructure/scripts/up-local.sh
+4. Si docker volume rm indica que el volumen esta en uso, confirmar que docker
+   compose down termino y volver a intentar.
+5. No usar docker compose down -v: no se debe borrar el volumen de Redis.
+
+NOTA:
+Este parche corrige el DDL observado en MariaDB 10.11.20; la inicializacion real
+se considera validada solamente cuando el usuario ejecute el script local y MariaDB
+quede Healthy sin ERROR SQL.

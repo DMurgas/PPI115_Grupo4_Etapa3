@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+: "${DB_PASSWORD:?DB_PASSWORD es requerido}"
+: "${DB_SEED_PASSWORD:?DB_SEED_PASSWORD es requerido}"
+
+mariadb --protocol=socket -uroot -p"${MARIADB_ROOT_PASSWORD}" "${MARIADB_DATABASE}" <<SQL
+CREATE USER IF NOT EXISTS 'biblioteca_app'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+ALTER USER 'biblioteca_app'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'biblioteca_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON \`${MARIADB_DATABASE}\`.* TO 'biblioteca_app'@'%';
+
+CREATE USER IF NOT EXISTS 'biblioteca_seed'@'%' IDENTIFIED BY '${DB_SEED_PASSWORD}';
+ALTER USER 'biblioteca_seed'@'%' IDENTIFIED BY '${DB_SEED_PASSWORD}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'biblioteca_seed'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MARIADB_DATABASE}\`.* TO 'biblioteca_seed'@'%';
+FLUSH PRIVILEGES;
+SQL
