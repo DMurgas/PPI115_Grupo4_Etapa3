@@ -18,6 +18,7 @@ export function isCompatibleCardResponse(data, expectedCode) {
     && typeof data === 'object'
     && !Array.isArray(data)
     && data.codigo === expectedCode
+    && (!Object.hasOwn(data, 'existe') || data.existe === true)
     && validStates.includes(data.estado)
     && typeof data.vigente === 'boolean'
     && Object.hasOwn(data, 'fecha_emision')
