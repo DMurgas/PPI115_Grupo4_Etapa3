@@ -133,7 +133,9 @@ services:
     image: nginx:1.27-alpine
     restart: unless-stopped
     depends_on: [app1, app2, app3]
-    ports: ["127.0.0.1:8080:80"]
+    ports:
+      - "127.0.0.1:8080:80"
+      - "${VPN_BIND_IP:-127.0.0.1}:${VPN_BIND_PORT:-8081}:80"
     volumes:
       - ./infrastructure/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./frontend:/usr/share/nginx/html:ro
