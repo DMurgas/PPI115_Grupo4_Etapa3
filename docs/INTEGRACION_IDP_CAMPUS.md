@@ -82,6 +82,8 @@ Biblioteca mantiene autorización local mediante `user_roles`. `AUTH_AUTO_PROVIS
 
 No se deben subir secretos, llaves privadas, tokens ni archivos `.env` al repositorio.
 
+El callback de Biblioteca también vincula el parámetro `state` con una cookie temporal `HttpOnly`, `SameSite=Lax` y limitada a `/api/v1/auth/callback`. Se usa un nombre de cookie por transacción para permitir inicios en pestañas separadas. La validación de esa cookie no sustituye la verificación de `state` de un solo uso almacenado en Redis; ambas comprobaciones deben mantenerse.
+
 ## 6. Criterios de aceptación antes de activar OIDC
 
 1. El IdP inicia y `php artisan route:list` muestra las rutas OIDC sin errores de clases ni middleware.
@@ -90,7 +92,7 @@ No se deben subir secretos, llaves privadas, tokens ni archivos `.env` al reposi
 4. Una autenticación de prueba completa Authorization Code + PKCE y devuelve access token e ID token válidos.
 5. Biblioteca valida firma, issuer, audiencia, expiración, nonce, `sub`, `jti` y obtiene UserInfo con los atributos acordados.
 6. Se prueban cuentas de Estudiante, Docente, Bibliotecario y Director de Biblioteca; cada una recibe únicamente permisos locales autorizados.
-7. Se prueban state incorrecto/reutilizado, código reutilizado, PKCE inválido, token vencido, cuenta inactiva y fallo de Redis.
+7. Se prueban state incorrecto/reutilizado o sin cookie del navegador iniciador, código reutilizado, PKCE inválido, token vencido, cuenta inactiva y fallo de Redis.
 8. Se verifica logout y se documenta el comportamiento de sesión tanto en Biblioteca como en el IdP.
 
 **Hasta satisfacer estos criterios, no cambiar `AUTH_MODE` a `oidc` en el entorno operativo ni presentar la integración como completada.**
