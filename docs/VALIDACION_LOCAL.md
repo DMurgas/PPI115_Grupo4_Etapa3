@@ -1,6 +1,13 @@
 # Estado de validación local
 
-**Auditoría:** 2026-12-09. Este archivo registra qué se comprobó en esta revisión; no sustituye los artefactos de evidencia de la entrega.
+**Revisión base:** 2026-12-09 (histórica); la actualización vigente está fechada abajo. Este archivo no sustituye los artefactos de evidencia de la entrega.
+
+## Actualización de coordinación — 2026-12-10
+
+- La coordinadora reportó que el sitio de Biblioteca ya funciona en la VPN y abrió desde su equipo `https://10.77.1.10:8091/grupo01/catalogos` correctamente. La prueba de TCP en ese destino devolvió `TcpTestSucceeded: True` después de agregar una ruta persistente a `10.77.0.0/16` vía `10.77.4.1` y configurar DNS `10.77.0.2` en el adaptador SoftEther. Este resultado verifica esa conexión web entre grupos, no OIDC, las APIs externas ni las suites del núcleo.
+- En esta auditoría, `docker compose ps` no pudo consultar el engine porque el proceso recibió `permission denied` en `dockerDesktopLinuxEngine`. No inferir por ese error que los servicios estén apagados; el estado de contenedores no quedó verificado aquí.
+- No se ejecutaron suites ST ni PNF. La evidencia reportada por chat debe guardarse en `evidence/runtime/` con salida/captura legible antes de presentarla en el informe.
+- Seguimiento: se encontró que `CORS_ALLOWED_ORIGINS` solo incluía `localhost:8080` y `127.0.0.1:8080`, por lo que rechazaba los orígenes HTTPS usados por Biblioteca en la VPN. Se añadieron los orígenes conocidos de Biblioteca a `.env`, `.env.runtime` y `.env.example`; se recrearon `app1`, `app2` y `app3`. `docker compose ps` los mostró `healthy`, al igual que MariaDB y Redis. Falta que la coordinadora vuelva a abrir la UI y confirme el botón de laboratorio; esto no configura ni verifica OIDC.
 
 ## Hallazgos de esta revisión
 

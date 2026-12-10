@@ -1,35 +1,39 @@
-# Integraciones y dependencias entre grupos
+# Integraciones y dependencias entre los ocho grupos
 
-Esta tabla separa responsabilidades. Grupo 4 implementa Biblioteca; no implementa IdP, Carné, Colecturía ni Mensajería.
+**Actualizado:** 2026-12-10. Estados contrastados con la ficha PPI115 y la coordinación reportada por Grupo 4.
 
-| Contraparte | Interfaz de Biblioteca | Qué debe entregar/confirmar | Estado al generar este paquete |
+La asignación de sistemas es: Grupos 1/3, Identidad y Catálogos; Grupo 2, Registro de Personas/Carné; Grupo 4, Biblioteca; Grupo 5, Colecturía; Grupo 6, Proceso de Grado; Grupo 7, Mensajería; Grupo 8, Asignación de Carga Académica. La ficha indica que 6 y 8 dependen entre sí, no de Biblioteca.
+
+| Grupo | Servicio asignado | Dirección de integración respecto de Biblioteca | Estado / acción |
 |---|---|---|---|
-| Grupos 1 y 3 | INT-01 autenticación institucional OIDC; INT-05 perfil/estado institucional | Issuer y discovery (`.well-known/openid-configuration`), URLs authorization/token/JWKS/UserInfo, client_id/secret, audience, scopes, claims (`sub`, `institutional_id`, roles, tipo, status), política `jti`/exp, callback permitido, ambientes de prueba, infraestructura/servidores, VLAN/VPN, IP estática, DNS y certificados. | ZIP recibido describe servicios de cuentas/catálogos, pero OIDC/login sigue pendiente o como placeholder. No hay datos OIDC de despliegue ni registro de cliente. Mantener el stub hasta recibirlos; esto bloquea el cierre de autenticación institucional, no las pruebas locales del núcleo. |
-| Grupo 2 — Carné | INT-08 API ofrecida de multas; además API de vigencia de carné que Grupo 2 ofrece a Biblioteca | Confirmar contrato final de consulta de multas y emitir credencial de servicio para consultar la vigencia de carné; compartir CA y gestionar credenciales por canal privado, fuera del repositorio. | E2E INT-08 completada: `EST-001` solvente, `EST-002` con multa e identificador desconocido 404 fail-closed; la API de vigencia `EM26001` y TLS se verificaron. La documentación recibida identifica `https://10.77.2.10:9443` para la API de carné, mientras la verificación de la rama actual registra el servicio publicado por VPN en `10.77.4.10:9443`; confirmar con Grupo 2 la URL vigente antes de integrar. La API de Biblioteca ofrece `GET /api/v1/multas?identificador=...` y conserva `POST /api/v1/integraciones/multas/consulta` de Etapa 2. Credenciales y CA permanecen fuera del repo; confirmar formalmente el mecanismo de credencial de servicio. No confundir los IDs INT de la matriz del Grupo 2 con los de Grupo 4. |
-| Grupo 5 — Colecturía / Recaudación | INT-02 consulta de solvencia; INT-03 registro de multa por retraso | Base URL/host y puerto VPN, rutas/métodos, JSON exacto y semántica de `solvente`, autenticación M2M, respuesta de registro (`fine_id`, monto, estado), idempotencia, límites de timeout/reintentos y datos/ventana para E2E. | No hay contrato real confirmado ni comunicación iniciada. Ambos adaptadores siguen en stub; es el siguiente grupo prioritario porque bloquea los pre-chequeos de reserva/préstamo y el registro de multas al devolver. Biblioteca no debe calcular ni confirmar una multa antes del acuse de Colecturía. |
-| Grupo 6 — Proceso de Grado | Ninguna interfaz directa de Biblioteca está descrita en la ficha del proyecto; su proceso consulta estado/calidad y solvencia en los sistemas de Registro de Personas y Colecturía. | Solo confirmar con G6 si su contrato requiere una interfaz de Biblioteca no descrita en la ficha. Si necesitan solvencia, la dependencia indicada en el enunciado es Colecturía, Grupo 5. | No hay conexión directa necesaria según la asignación publicada. No bloquea el núcleo de Biblioteca; verificar si el docente aprobó cambios de alcance antes de crear otra API. |
-| Grupo 7 — Mensajería Interna | INT-04 solicitud de notificación | Configurar la credencial real en `.env` fuera de Git; activar `MESSAGING_MODE=http`; hacer envío controlado y confirmar recepción, acuse, deduplicación y job de avisos de vencimiento. | Contrato publicado y compatible con `messaging.adapter.js`: `POST https://10.77.7.70:9443/api/v1/integracion/notificaciones`, Bearer o `X-API-Key`, JSON `{destinatarios, asunto, cuerpo}`, `Idempotency-Key`, HTTP 201/200 con `accepted` e `id_mensaje`/`message_id`. VR24001 y `vr24001@ues.edu.sv` son destinatarios equivalentes y VR24001 fue aceptado en validación del endpoint. Conectividad TCP/TLS comprobada; falta obtener el secreto por canal privado, configurar `.env`, activar el modo HTTP y confirmar envío y recepción en el buzón. |
-| Editoriales/proveedores | INT-09 | estándar, formato, endpoint/transport, credencial, catálogo/facturas, acuses y reintentos. | Fuera del núcleo 3/4 CU; diferible según la guía Etapa 3. |
+| 1 y 3 | Proveedor de Identidad y Catálogos comunes del campus | Biblioteca consume autenticación y perfil institucional (INT-01/INT-05); los catálogos compartidos podrían aplicar según contrato | La coordinadora abrió `https://10.77.1.10:8091/grupo01/catalogos` desde VPN. Falta contrato y prueba API/OIDC: discovery/issuer, JWKS, client, callback, scopes/claims, roles y cuentas. También falta evidencia del hash robusto de contraseñas que mantiene el IdP. Confirmar si Biblioteca debe consumir catálogo de facultades/escuelas/unidades y la ruta/API. No tomar la página web como prueba de OIDC. |
+| 2 | Registro de Personas y Carné | Biblioteca consume vigencia; Grupo 2 consume multas ofrecidas por Biblioteca | E2E de la API de multas reportada como completada por Grupo 2 para `EST-001`, `EST-002` y 404 fail-closed. Servicio de vigencia, token de prueba y CA recibidos/documentados; queda comprobar el adaptador de Biblioteca con carné de estudiante/docente. `EM26001` es titular EMPLEADO y solo verifica el contrato, no elegibilidad del préstamo. Acordar identificador formal para la integración adicional sin reutilizar INT-05. |
+| 4 | Biblioteca | Produce API de multas para Grupo 2; sirve a estudiantes/docentes | Despliegue HTTPS de Biblioteca en la VPN reportado como operativo. La interfaz de coordinación usa `10.77.4.10`; el acceso probado a sitio externo del Grupo 1 fue exitoso después de configurar la ruta persistente y DNS del adaptador VPN. No se inspeccionó el estado actual de Docker desde esta auditoría. |
+| 5 | Recaudación de Ingresos / Colecturía | Biblioteca consume solvencia (INT-02) y registra multa tardía (INT-03) | Pendiente. Solicitar base URL/puerto VPN, métodos/rutas, request/response, autenticación M2M, CA, semántica de solvencia/errores, idempotencia y resultados de prueba. Ambos adaptadores permanecen en stub; esta conexión sí bloquea reservas/préstamos de estudiantes y la multa oficial de devolución tardía. |
+| 6 | Proceso de Grado | Ninguna llamada directa de Biblioteca descrita | No pedir API a Grupo 6. Según la ficha, consulta Registro de Personas, Colecturía y carga docente de Grupo 8. Reconfirmar solo si docente cambia el alcance. |
+| 7 | Mensajería Interna | Biblioteca consume envío de notificaciones (INT-04) | Contrato HTTP y CA están documentados; TCP/TLS al servidor fue comprobado en una revisión previa. Falta token por canal privado, modo HTTP desde Biblioteca, notificación real de reserva y job de vencimiento, más comprobación del buzón. Mantener stub hasta esas pruebas. |
+| 8 | Asignación de Carga Académica | Ninguna llamada directa de Biblioteca descrita | No pedir API a Grupo 8. La ficha establece intercambio con Grupo 6 para validar carga docente/procesos de grado; no identifica a Biblioteca como consumidor. |
 
-## Diferencia de identificación que no se debe ocultar
+## Integraciones del contrato de Grupo 4
 
-La Etapa 1 del Grupo 4 define INT-05 como consulta de perfil/estado/roles del Proveedor de Identidad. La API `/api/v1/carnes/{codigo}/vigencia` compartida por Grupo 2 es un servicio de carné diferente. Este paquete la consume como **integración adicional propuesta**, sin renombrarla como INT-05 ni borrar el contrato de perfil del IdP. El grupo debe aprobar la asignación de identificador (p. ej. INT-10) y documentar la decisión en la bitácora antes de entregar.
+| ID de Grupo 4 | Contraparte | Función | Estado |
+|---|---|---|---|
+| INT-01 | Grupos 1/3 — IdP | Autenticación institucional OIDC | Pendiente de issuer/discovery, registro de cliente, scopes, callback y prueba Authorization Code + PKCE. |
+| INT-02 | Grupo 5 — Colecturía | Consultar solvencia de estudiantes | Pendiente de contrato y E2E; no presumir solvente ante falla. |
+| INT-03 | Grupo 5 — Colecturía | Registrar multa por devolución tardía | Pendiente de contrato, idempotencia y E2E; Biblioteca no calcula el monto. |
+| INT-04 | Grupo 7 — Mensajería | Solicitar notificaciones por reserva y vencimiento | Contrato recibido; falta enviar desde Biblioteca y verificar recepción. |
+| INT-05 | Grupos 1/3 — IdP | Consultar perfil, estado, roles y atributos | Pendiente de endpoint/claims y acuerdo de mapeo de roles. La API de carné del Grupo 2 no lo sustituye. |
+| INT-08 | Biblioteca ofrece a Grupo 2 | Consulta de multas bibliotecarias | E2E reportada por Grupo 2 como completada con solvente, multa e inexistente 404; falta formalizar el mecanismo de token de servicio y conservar evidencia/cierre del contrato. |
+| INT-09 | Editoriales/proveedores | Intercambio de catálogos y facturas | Diferida por alcance de núcleo de Etapa 3; la ficha original la incluye como visión del sistema, por lo que dejarla listada como diferida, no como inexistente. |
+| Adicional, ID por acordar | Grupo 2 — Registro/Carné | Consultar vigencia del carné | Contrato y credencial/CA recibidos; falta E2E del adaptador con un estudiante/docente y aprobación del ID de integración. No renombrar INT-05. |
 
-La API del Grupo 2 que devuelve vigencia necesita un `CARD_API_TOKEN` de Grupo 2 y su CA mkcert. La CA se monta en `/run/certs` y la verificación TLS queda activada; no usar `rejectUnauthorized:false` ni `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+## Datos comunes y alcance no definido
 
-## Direccionamiento
+La ficha general dice que Identidad/Catálogos publica información organizativa común (facultades, escuelas, unidades). La Etapa 1 del Grupo 4 identifica INT-01/INT-05 para IdP, pero no asigna un ID ni una ruta concreta para consultar esos catálogos. Confirmar si el núcleo de Biblioteca debe consumirlos y registrar el contrato aprobado antes de implementar un adaptador nuevo. No se trata como bloqueo funcional de CU-01 a CU-05 sin esa confirmación.
 
-La interfaz VPN de Grupo 4 está configurada con IP estática `10.77.4.10/24`; Nginx VPN publica HTTPS por el puerto `9443`. La reserva de IP fue comunicada al ecosistema. La publicación local no prueba por sí sola el acceso desde cada estación VPN: comprobar DNS, ruta, firewall y handshake TLS desde un cliente de otro grupo.
+## Requisitos para cada coordinación externa
 
-## Credenciales
-
-- No pegar `svc_*`, client secrets, API keys, certificados privados ni `.env` en el chat, informe ni repositorio.
-- Usar canal privado acordado entre grupos.
-- Guardar secretos solo en `.env` no versionado y generar placeholders en `.env.example`.
-- Entregar al Grupo 2 el valor de `G2_SERVICE_TOKEN` generado en `.env` por un canal privado, después de confirmar el contrato y la autorización.
-
-
-### Dirección de las credenciales M2M con Grupo 2
-
-- `CARD_API_TOKEN`: credencial que el Grupo 2 emite para que **Biblioteca consuma** su API de vigencia.
-- `G2_SERVICE_TOKEN`: credencial que **Grupo 4 genera** (el script crea `svc_biblioteca_<sufijo>`) para que el Grupo 2 consuma la API INT-08 de Biblioteca. Compartirla con Grupo 2 por canal privado; no incluir el valor en el repositorio ni en el informe.
+- Pedir el contrato por escrito, entorno de pruebas, casos positivos/negativos y persona responsable de confirmar el resultado.
+- Intercambiar tokens, secretos y certificados privados solo por canal privado. Nunca copiar `.env`, claves `.key` o `svc_*` a Git, informes o capturas.
+- Mantener CA verificada en cada conexión TLS. No desactivar validación de certificado.
+- Registrar en `docs/CONTRATOS_EXTERNOS_POR_CONFIRMAR.md` toda modificación de ID, contrato o alcance.

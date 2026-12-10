@@ -1,46 +1,63 @@
 # Auditoría general de Etapa 3
 
-**Fecha de revisión:** 2026-12-09  
-**Proyecto:** Biblioteca Universitaria — Grupo 4  
-**Base:** rúbrica de Etapa 3, ficha oficial de proyectos, documentación local y estado observable del checkout.
+**Fecha:** 2026-12-10
+**Proyecto:** Sistema de Biblioteca Universitaria — Grupo 4
+**Base:** rúbricas de Etapas 1 y 3, ficha PPI115 de los ocho grupos, documentación y código del repositorio, y estado de coordinación reportado por la coordinadora.
 
 ## Dictamen
 
-El núcleo funcional y la arquitectura de laboratorio están implementados en código, y la colaboración con Grupo 2 produjo una integración real verificable de multas. La entrega todavía no está lista para declararse completa: no hay evidencia de ejecución de las 74 pruebas ni de los tres protocolos PNF; OIDC/INT-01 e INT-05 siguen esperando a Grupos 1/3; Colecturía de Grupo 5 no ha publicado contrato; Mensajería de Grupo 7 tiene contrato, pero falta envío/recepción real; y el informe final/evidencias están pendientes.
+El núcleo del sistema está implementado en el repositorio y la coordinadora confirmó que Biblioteca está publicada en la VPN y funciona. También abrió correctamente desde la VPN el catálogo del Grupo 1 en `https://10.77.1.10:8091/grupo01/catalogos`, después de agregar una ruta persistente a `10.77.0.0/16` por `10.77.4.1` y configurar el DNS VPN `10.77.0.2`.
 
-## Implementado y conocido
+Eso confirma conectividad web entre esos dos equipos, pero no demuestra el contrato API/OIDC ni completa las pruebas ST/PNF. La entrega continúa **parcial** hasta ejecutar y guardar evidencia de las pruebas, completar las integraciones directas de IdP/Catálogos y Colecturía, hacer una prueba real de Mensajería desde Biblioteca y cerrar los puntos de trazabilidad y el informe.
 
-- Núcleo documentado para CU-01 catálogo, CU-02 reserva, CU-03 préstamo, CU-04 devolución y CU-05 sesión.
-- Arquitectura Compose de laboratorio con Nginx, tres procesos de aplicación, MariaDB y Redis compartidos. Ejecuta en una máquina: no demuestra por sí sola separación física de servidores.
-- Suites ST-01/02/04/07/10 y datasets mapeados; el código declara 74 pruebas.
-- Guiones para PNF-01 concurrencia, PNF-06 revocación compartida y PNF-02 continuidad al detener un nodo. No se encontraron resultados medidos/evidencia final.
-- INT-02 desde el punto de vista de Grupo 2 (su sistema consulta multas de Biblioteca) fue probado por Grupo 2: `EST-001` solvente, `EST-002` con multa, y el desconocido recibe 404 y falla cerrado.
-- API de vigencia de carné de Grupo 2 y publicación TLS de Biblioteca tienen configuración/documentación; hay que validar el flujo desde la app Biblioteca con un carné válido de estudiante/docente antes de afirmar que cubre un préstamo completo. `EM26001` es empleado y no pasa las reglas de elegibilidad locales.
-- Grupo 7 confirmó contrato HTTP de notificaciones; todavía falta probar entrega de notificación iniciada por Biblioteca y aviso de vencimiento.
+## Mapa de los ocho grupos
 
-## Brechas que bloquean el cierre
+| Grupo | Sistema / responsabilidad según la ficha | ¿Biblioteca necesita integración directa? | Situación para Grupo 4 |
+|---|---|---|---|
+| 1 y 3 | Proveedor institucional de Identidad y Catálogos; servicio común del campus | **Sí.** INT-01 autenticación/OIDC e INT-05 perfil/atributos; confirmar el alcance de los catálogos organizativos comunes | El catálogo web del Grupo 1 responde desde la VPN. Faltan discovery/issuer, cliente, callback, claims/roles, perfiles de prueba y cierre OIDC. La página accesible no demuestra esos flujos. Confirmar si Biblioteca debe consumir directamente facultades/escuelas/unidades y bajo qué contrato. |
+| 2 | Registro de Personas y emisión/renovación de carné; además consume la consulta de multas de Biblioteca | **Sí.** Biblioteca consulta vigencia de carné; Grupo 2 consulta multas de Biblioteca | El Grupo 2 reportó la E2E de la API de multas (`EST-001`, `EST-002`, 404 fail-closed) como completada. El contrato, token de prueba y CA de vigencia están documentados; falta ejecutar desde el adaptador de Biblioteca con un carné de estudiante/docente elegible. `EM26001` es empleado y solo sirve para comprobar el contrato del endpoint. Aprobar el ID formal de esta integración adicional: no es INT-05. |
+| 4 | Biblioteca (este proyecto) | — | Publicación VPN reportada como operativa; la comprobación disponible de otro grupo fue el sitio del Grupo 1. La revisión no pudo consultar Docker para comprobar el estado actual de todos los contenedores. |
+| 5 | Recaudación de Ingresos / Colecturía | **Sí, dependencia crítica.** INT-02 consulta solvencia e INT-03 registra multa tardía | No se ha recibido contrato real confirmado ni se ha realizado E2E. Los adaptadores permanecen en stub. Solicitar URL/puerto, rutas, JSON, auth M2M, CA, errores, idempotencia, casos solvente/insolvente y datos/ventana de prueba. |
+| 6 | Proceso de Grado | **No** según el enunciado publicado | Consulta Registro, Colecturía y carga académica del Grupo 8. No se exige una API de Biblioteca; basta confirmar si el docente cambió el contrato. |
+| 7 | Mensajería Interna | **Sí.** INT-04 notificaciones por reserva y vencimiento | Contrato y CA del servicio están documentados; hay evidencia anterior de TCP/TLS al servicio, pero no de envío iniciado por Biblioteca ni recepción en el buzón. Falta token privado, aplicar `MESSAGING_MODE=http`, probar notificación de reserva y job de vencimiento, y comprobar el buzón. |
+| 8 | Asignación de Carga Académica | **No** según el enunciado publicado | Se coordina con Proceso de Grado (Grupo 6) para contar procesos asignados; no se documenta consumo de Biblioteca. No pedir API para el núcleo actual. |
 
-1. **Pruebas:** arrancar Docker, validar DDL MariaDB 10.11 en el esquema aislado, correr todas las suites y archivar resultados reproducibles.
-2. **PNF:** ejecutar los tres escenarios, registrar tiempos/códigos/nodos y guardar los JSON de evidencia. Los scripts sin métricas no satisfacen la rúbrica.
-3. **Grupo 1/3 (IdP):** obtener discovery/issuer, endpoints, client registration, scopes/claims, callback, CA y cuentas de prueba; terminar login, perfil y cierre de sesión real. Mantener stub para pruebas locales hasta tenerlo.
-4. **Grupo 5 (Colecturía):** acordar INT-02 solvencia y INT-03 registro de multa con payloads, autenticación, idempotencia, estados/errores, datos de prueba y ventana E2E. Es una dependencia directa del núcleo de Biblioteca.
-5. **Grupo 7:** guardar API key en `.env`, activar `MESSAGING_MODE=http`, enviar reserva/aviso de vencimiento y confirmar recepción/deduplicación sin exponer credenciales.
-6. **Informe:** actualizar URL real del repo, cobertura, resultados medidos, 3–5 defectos efectivamente encontrados y corregidos o con limitación/causa; exportar versiones DOCX y PDF consistentes. No inventar fallos.
-7. **Despliegue:** documentar la excepción de laboratorio de una sola máquina; reunir evidencia si el docente requiere RESTR-01 con servidores separados. Mantener `.env`, certificados privados y evidencias sensibles fuera de Git.
+La ficha también describe editoriales como intercambio bibliográfico. INT-09 queda diferida por el alcance acotado de Etapa 3; no bloquea el núcleo si la rúbrica aprobada no la incluye.
 
-## Grupos 5 y 6: conexiones
+## Requisitos de Etapa 3 frente al proyecto
 
-- **Grupo 5 — Recaudación/Colecturía:** sí, escribirles ahora. Su ficha cubre pagos de multas de Biblioteca y cartera/solvencia; Biblioteca necesita consultar solvencia antes de reservar/prestar y registrar la multa oficial por retraso al devolver. Solicitar contrato y ventana de pruebas para ambas rutas (INT-02/INT-03 en la matriz de Grupo 4). Hasta el acuse de Colecturía, Biblioteca no debe afirmar que la multa fue registrada ni calcular el monto oficial.
-- **Grupo 6 — Proceso de Grado:** no aparece una conexión directa con Biblioteca en la ficha. Grupo 6 debe consultar calidad/estado al sistema de Registro de Personas y solvencia a Colecturía. No es bloqueo del núcleo ni hace falta pedirles credenciales/API por ahora. Enviar solo una confirmación breve preguntando si su contrato aprobado agregó una consulta a Biblioteca; si responden que sí, solicitar ruta y contrato exacto antes de implementarla.
-- **Grupos 1/3:** la integración de identidad sigue siendo un bloqueo conocido y requiere seguimiento explícito; no puede cerrarse con los stubs.
+### Implementación
 
-## Cambios de esta auditoría
+- El repositorio implementa CU-01 catálogo, CU-02 reserva, CU-03 préstamo, CU-04 devolución y CU-05 sesión. La rúbrica pide los tres o cuatro CU principales, login/logout y las interfaces necesarias para operarlos.
+- La arquitectura Compose incluye Balanceador, tres Nodos de Aplicación, BD MariaDB central y Redis compartido. Es un laboratorio de una máquina con contenedores; documentar esta excepción y obtener aprobación/despliegue separado si se exige la restricción RESTR-01 en infraestructura física.
+- La ruta HTTPS del Grupo 1 cargó en navegador según la coordinadora. Esto no demuestra que el certificado sea de confianza para otros clientes ni que el nombre DNS oficial esté publicado.
+- El Backend rechazaba el origen HTTPS de la propia UI porque el allowlist CORS solo incluía las URL de localhost. Se agregaron los orígenes conocidos de Biblioteca y se recrearon los tres nodos; `docker compose ps` los mostró saludables. Falta confirmar el acceso en navegador después del cambio.
+- La auditoría no leyó `.env` ni inspeccionó secretos. `.env`, `.env.runtime`, `.env.testing` y `certs/` aparecen excluidos por `.gitignore`; verificar que ningún secreto/certificado privado haya entrado al historial antes de entregar.
 
-- Se aisló el runner y la topología PNF (tres nodos y Nginx) con bases y Redis independientes para test, y se agregó un bloqueo preventivo al reset contra esquemas sin sufijo `_test`.
-- Se actualizó `.env.example`, inicialización local y README para reflejar el aislamiento.
-- Se actualizó la matriz de dependencias con los estados actuales de Grupos 1/3, 2, 5, 6 y 7; se corrigieron IP y estado de Grupo 4.
-- Se sustituyó la validación heredada de “Docker no disponible en preparación” por el resultado observado en esta revisión y los pasos reproducibles pendientes.
+### Pruebas y evidencias obligatorias
 
-## Límite de esta auditoría
+- La matriz declara 74 pruebas ST. No se encontró evidencia de ejecución PASS/FAIL; los archivos de prueba no equivalen a resultados.
+- PNF-01 concurrencia, PNF-06 revocación distribuida y PNF-02 tolerancia a fallos están preparados como scripts, pero faltan ejecución, métricas y evidencia.
+- Falta inicializar el DDL en una base aislada MariaDB 10.11 desde cero y comprobar las restricciones.
+- Faltan evidencias de PWA, logout/limpieza, `docker compose ps`, resultados completos de suites y defectos reales encontrados/corregidos. No inventar resultados para llenar el informe.
+- La rúbrica permite el modo de una máquina como excepción de laboratorio, pero exige arquitectura distribuida y los escenarios PNF entre nodos.
 
-En esta sesión el daemon Docker no estaba disponible, por eso no se pudo ejecutar la suite, inicializar MariaDB ni generar evidencia PNF. El checkout local está detrás de `origin/main` por cuatro commits; no se integraron porque `.git` está en modo solo lectura. Comparar y sincronizar esos documentos antes de preparar el commit de la auditoría.
+## Pendientes externos ordenados por prioridad
+
+1. **Grupos 1/3:** recibir contrato y configuración real del IdP, registrar cliente Biblioteca, acordar mapeo de claims y roles, probar autorización/login/logout, aportar evidencia del hash robusto de contraseñas del IdP y aclarar el contrato de catálogos comunes. Mantener stub hasta terminar las pruebas.
+2. **Grupo 5:** iniciar coordinación para INT-02 solvencia e INT-03 registro de multa. No cambiar a REAL ni asegurar solvencia o multa registrada sin respuestas verificadas.
+3. **Grupo 7:** solicitar token por canal privado, activar solo Mensajería HTTP y comprobar reserva, aviso de vencimiento y recepción. No activar ni compartir secretos en Git.
+4. **Grupo 2:** conservar evidencia de su E2E de multas; probar la consulta de vigencia desde Biblioteca con un carné de estudiante/docente y decidir con docente/contraparte el identificador de integración de esa API.
+5. **Grupos 6 y 8:** ninguna petición de integración a Biblioteca por ahora; solicitar aclaración solo si el docente agrega esa relación al alcance.
+
+## Mejoras internas realizadas en esta auditoría
+
+- Se actualizó este dictamen para reflejar la conectividad VPN y la apertura comprobada del catálogo del Grupo 1 sin confundirlas con OIDC, API o pruebas de la aplicación.
+- Se rehízo el mapa de dependencias para cubrir los ocho grupos y separar conexiones directas de coordinaciones ajenas al núcleo.
+- Se corrigió la explicación duplicada del usuario sintético `VR24001` en el README, se sincronizaron las dos semillas (`backend/seeds` y `database/seeds`) y se aclaró que `CAR-VR24001` solo funciona con `CARD_API_MODE=stub`.
+- Se registró que el entorno de esta auditoría no pudo consultar Docker por denegación de acceso a `dockerDesktopLinuxEngine`; por tanto no se ejecutaron pruebas ni se afirma estado actual de contenedores.
+- En seguimiento se consultó Docker con permiso ampliado, se aplicó el ajuste de CORS y se confirmó que los tres nodos, BD, Redis y Nginx están activos; no se ejecutaron suites ni llamadas funcionales.
+
+## Alcance y límites de verificación
+
+Se hizo revisión estática de documentación/código y lectura de las rúbricas. No se ejecutaron suites, jobs ni llamadas de integración. El mensaje de éxito VPN y la apertura web del Grupo 1 son comprobaciones manuales reportadas por la coordinadora; todavía hay que guardar capturas/salidas apropiadas en `evidence/runtime/` para incorporarlas como evidencia de entrega.

@@ -2,6 +2,8 @@
 
 **Estado: pendiente de integración real.** Este documento registra el contrato observado en el repositorio `Armand0byte/campus-idp-catalogos` y los ajustes necesarios en Biblioteca. No contiene credenciales ni confirma que el servicio esté desplegado.
 
+**Actualización 2026-12-10:** la coordinadora abrió la página web del catálogo del Grupo 1 desde la VPN (`10.77.1.10:8091/grupo01/catalogos`). Esto valida conectividad a esa página; no verifica discovery OIDC, login, JWKS, UserInfo, API de catálogos ni autorización. Los hallazgos de código de abajo corresponden a la copia/revisión del repositorio descrita en este documento y deben reconfirmarse con Grupos 1/3 antes de reportarlos como defectos vigentes.
+
 ## 1. Evidencia revisada en el IdP
 
 En la versión revisada del repositorio del IdP:
@@ -79,6 +81,17 @@ Biblioteca mantiene autorización local mediante `user_roles`. `AUTH_AUTO_PROVIS
 - `IDP_AUDIENCE`: valor exacto de `OIDC_AUDIENCE` (por defecto, `campus-api`).
 - `IDP_REDIRECT_URI`: callback exacto registrado en el IdP.
 - `IDP_PROFILE_MODE=userinfo`: necesario para obtener el código institucional y tipo de usuario del perfil.
+
+### URL canónica y callback para la VPN
+
+La UI se publica actualmente en `https://biblioteca.campus.ues:8081` y también incluye el SAN IP `10.77.4.10`. Para registrar el cliente OIDC del entorno VPN, acuerden **una URL canónica** y configuren en Biblioteca exactamente:
+
+- `APP_BASE_URL`: origen visible elegido, por ejemplo `https://biblioteca.campus.ues:8081`.
+- `IDP_REDIRECT_URI`: ese mismo origen más `/api/v1/auth/callback`, por ejemplo `https://biblioteca.campus.ues:8081/api/v1/auth/callback`.
+- La URI completa debe quedar registrada idéntica en el cliente del IdP. No usar el callback localhost del `.env.example` para la demo desde VPN.
+- Si cambian el nombre, puerto o protocolo, actualizar `APP_BASE_URL`, `IDP_REDIRECT_URI` y `CORS_ALLOWED_ORIGINS` de forma coordinada.
+
+El error de Biblioteca **«El origen no está autorizado»** corresponde al allowlist CORS del Backend; por sí solo no significa que el IdP haya rechazado el login ni que el callback OIDC sea incorrecto. Durante la coordinación se añadieron a la configuración local los orígenes `https://biblioteca.campus.ues:8081`, `https://10.77.4.10:8081`, `https://10.77.4.10:9443` y `https://10.77.4.10.nip.io:9443`, además de las URL localhost. Si se elige otro host para la demo, incluir su origen exacto.
 
 No se deben subir secretos, llaves privadas, tokens ni archivos `.env` al repositorio.
 

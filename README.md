@@ -26,6 +26,7 @@ Los stubs de IdP, Carné, Colecturía y Mensajería son solo para laboratorio. L
 
 - `docs/ARQUITECTURA_CONSTRUIDA.md`: componentes, procesos y árbol del repositorio.
 - `docs/DEPENDENCIAS_OTROS_GRUPOS.md`: información que deben facilitar Grupos 1/3, 2, 5 y 7.
+- `docs/AUDITORIA_ETAPA3.md` y `docs/VALIDACION_LOCAL.md`: estado general, brechas y evidencia disponible.
 - `docs/AJUSTES_Y_DECISIONES.md`: ajustes técnicos respecto de los planos, sin alterar los IDs originales.
 - `docs/MATRIZ_COBERTURA_ETAPA3.md`: cobertura de CU, RF, suites y pruebas PNF.
 - `docs/INFORME_ETAPA3_BORRADOR.md`: fuente Markdown del informe preliminar.
@@ -33,10 +34,11 @@ Los stubs de IdP, Carné, Colecturía y Mensajería son solo para laboratorio. L
 - `docs/openapi-etapa3.yaml`: contrato de las rutas implementadas en este paquete.
 - `docs/EVIDENCIA_CODIGO_MAPA.md`: mapa de archivos para completar el informe con evidencias y líneas de código.
 - `docs/INTEGRACION_GRUPO2_CARNET.md`: integración propuesta de vigencia del carné y política de reintentos.
+- `docs/INTEGRACION_GRUPO7_MENSAJERIA.md` y `docs/INTEGRACION_IDP_CAMPUS.md`: contratos/pendientes de mensajería e identidad.
 
-## Advertencia de estado
+## Estado de las pruebas
 
-Este repositorio todavía **no acredita una ejecución satisfactoria** de suites ST ni protocolos PNF. En la última auditoría Docker Compose pudo validar la configuración, pero el daemon de Docker Desktop no estaba disponible para construir/iniciar servicios. Revisar `docs/VALIDACION_LOCAL.md` antes de reportar resultados.
+La conectividad de Biblioteca por VPN y la apertura del catálogo del Grupo 1 fueron confirmadas manualmente por la coordinadora. Esto no acredita resultados de suites ST, protocolos PNF ni OIDC real. Revisar `docs/VALIDACION_LOCAL.md` y `docs/AUDITORIA_ETAPA3.md`; no reportar PASS sin evidencia guardada.
 
 ## Persistencia y migración
 
@@ -47,11 +49,8 @@ La configuración inicial usa `DB_NAME=biblioteca_ues` (el DDL conserva el nombr
 `./infrastructure/scripts/backup-db.sh` genera un respaldo local con permisos 0600; la carpeta `backups/` no se incluye en Git ni en el ZIP.
 
 
-### Usuario sintético adicional
-
-La semilla incorpora el usuario local de laboratorio `VR24001` (`vr24001@ues.edu.sv`) con tipo y rol `ESTUDIANTE`. Tiene `identity_subject=sub-test-vr24001` para permitir generar un token de desarrollo cuando `AUTH_MODE=stub`. No se crea una cuenta ni contraseña en el IdP institucional. Su `card_code` queda en `NULL` porque no se proporcionó un código de carné de prueba; las operaciones que requieren validar carné deben esperar a que se asocie un carné válido. La semilla restaura este usuario junto con los demás fixtures y no modifica el volumen de base de datos por sí misma.
-
-
 ## Usuario local de prueba VR24001
 
-La semilla incorpora el usuario de laboratorio `VR24001` (`vr24001@ues.edu.sv`) con tipo y rol `ESTUDIANTE`, sujeto sintético `sub-test-vr24001` y código de carné sintético `CAR-VR24001`. La interfaz de laboratorio permite seleccionarlo para iniciar sesión. El código `CAR-VR24001` solo funciona con `CARD_API_MODE=stub`; no es un carné institucional real y no debe enviarse al API HTTP del Grupo 2. Para probar notificaciones reales, la configuración de Mensajería debe quedar validada por contrato con Grupo 7. No se crea usuario ni contraseña en el IdP institucional.
+La semilla incorpora el usuario de laboratorio `VR24001` (`vr24001@ues.edu.sv`) como `ESTUDIANTE`, con sujeto sintético `sub-test-vr24001` y carné sintético `CAR-VR24001`. La interfaz de laboratorio permite seleccionarlo cuando `AUTH_MODE=stub`. No se crea usuario ni contraseña en el IdP institucional. `CAR-VR24001` solo es válido con `CARD_API_MODE=stub`; no enviarlo al API real del Grupo 2. Para probar una integración real de carné, se debe asociar un código institucional vigente de un estudiante o docente.
+
+El Grupo 7 acepta el identificador `VR24001` o el correo `vr24001@ues.edu.sv` para el buzón de prueba. La aceptación del envío debe verificarse desde Biblioteca y luego comprobarse en el buzón; la existencia del usuario semilla por sí sola no demuestra entrega.
