@@ -4,14 +4,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 function compose(args){return execFileSync('docker',['compose',...args],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()}
-function token(){return compose(['run','--rm','test-runner','node','src/mint-dev-token.js','EST-001']).split(/\s+/).at(-1)}
+function token(){return compose(['--profile','testing','run','--rm','test-runner','node','src/mint-dev-token.js','EST-001']).split(/\s+/).at(-1)}
 const report={protocol:'PNF-06',started_at:new Date().toISOString(),scenario:'Cerrar sesión en Nodo 1 y reutilizar el mismo token en Nodo 2'};
 try{
-  compose(['run','--rm','test-runner','node','src/reset-test-data.js']);
+  compose(['--profile','testing','run','--rm','test-runner','node','src/reset-test-data.js']);
   const bearer=token();
-  const logout=await fetch('http://127.0.0.1:3001/api/v1/auth/logout',{method:'POST',headers:{Authorization:`Bearer ${bearer}`}});
+  const logout=await fetch('http://127.0.0.1:3101/api/v1/auth/logout',{method:'POST',headers:{Authorization:`Bearer ${bearer}`}});
   const logoutBody=await logout.json();
-  const next=await fetch('http://127.0.0.1:3002/api/v1/auth/me',{headers:{Authorization:`Bearer ${bearer}`}});
+  const next=await fetch('http://127.0.0.1:3102/api/v1/auth/me',{headers:{Authorization:`Bearer ${bearer}`}});
   const nextBody=await next.json();
   report.finished_at=new Date().toISOString();
   report.node_a=logout.headers.get('x-node-id');

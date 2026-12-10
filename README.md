@@ -11,14 +11,14 @@ Paquete de implementación inicial de Etapa 3 basado en los identificadores y di
 
 ## Pruebas
 
-- Ejecutar todas las suites principales: `docker compose run --rm test-runner npm run test:st`.
-- Ejecutar una suite por separado: `docker compose run --rm test-runner npm run test:st01` (o `test:st02`, `test:st04`, `test:st07`, `test:st10`).
-- Protocolos PNF desde el host, con Docker CLI y Node.js 20+: `cd backend && npm run test:pnf01`, `npm run test:pnf06`, `npm run test:pnf02`.
+- Ejecutar todas las suites principales: `docker compose --profile testing run --rm test-runner npm run test:st`.
+- Ejecutar una suite por separado: `docker compose --profile testing run --rm test-runner npm run test:st01` (o `test:st02`, `test:st04`, `test:st07`, `test:st10`).
+- Antes de PNF, levantar la topología aislada de pruebas: `docker compose --profile testing up -d --build test-nginx` (publica solo en `127.0.0.1:8081` y crea tres nodos de test en `3101–3103`). Luego desde el host, con Docker CLI y Node.js 20+: `cd backend && npm run test:pnf01`, `npm run test:pnf06`, `npm run test:pnf02`.
 - Cada caso de las suites ST restaura el conjunto semilla determinista con una cuenta temporal separada.
 
 ## Seguridad y configuración
 
-`init-local.sh` crea `.env`, `.env.runtime` y `.env.testing` con permisos 0600. Los nodos se levantan con `TESTING_ENABLED=false`; su imagen `runtime` no incluye las suites ni las utilidades CLI de reset/mint de tokens. La cuenta de fixtures y los scripts destructivos solo existen en la imagen temporal `test-runner`. Los Nodos de Aplicación usan `.env.runtime`, que no contiene la cuenta de pruebas ni la contraseña root. `.env.testing` se usa solo en el contenedor temporal de pruebas. Ninguno de estos archivos se versiona. No agregue credenciales reales al repositorio.
+`init-local.sh` crea `.env`, `.env.runtime` y `.env.testing` con permisos 0600. Los nodos normales se levantan con `TESTING_ENABLED=false`; los nodos `test-app*` usan `db-test`/`redis-test`, el esquema `biblioteca_ues_test` y el prefijo Redis `biblioteca_test`. La interfaz `test-nginx` y las rutas PNF operan solo sobre ese stack. `resetSeed()` rechaza cualquier base que no termine en `_test`. En instalaciones nuevas, `biblioteca_seed` solo se crea en la base aislada de pruebas. Si la base persistente fue inicializada con una versión anterior, un administrador debe revisar y quitar esa cuenta del MariaDB runtime si aún existe. Los Nodos de Aplicación normales usan `.env.runtime`, que no contiene la cuenta de pruebas ni la contraseña root. `.env.testing` se usa solo en servicios temporales/perfil de pruebas. Ninguno de estos archivos se versiona. No agregue credenciales reales al repositorio.
 
 Los stubs de IdP, Carné, Colecturía y Mensajería son solo para laboratorio. La autenticación local `AUTH_MODE=stub` no es válida para producción. Antes de exponer el servicio, configure OIDC real y los contratos/credenciales aprobados de cada contraparte. Los reintentos HTTP se limitan a GET y a errores de red/timeout/5xx; 4xx nunca se reintenta. Los POST permanecen sin reintento hasta que la contraparte confirme soporte de idempotencia (`HTTP_RETRY_POST_WITH_IDEMPOTENCY=true`).
 
@@ -36,7 +36,7 @@ Los stubs de IdP, Carné, Colecturía y Mensajería son solo para laboratorio. L
 
 ## Advertencia de estado
 
-Este ZIP contiene código y configuración preparados, pero **no acredita una ejecución satisfactoria**: en el entorno donde se generó no están disponibles Docker ni MariaDB. La sintaxis JavaScript/JSON fue comprobada; la compilación de contenedores, DDL, suites y PNF deberán ejecutarse en el equipo del grupo. Revisar `docs/VALIDACION_LOCAL.md`.
+Este repositorio todavía **no acredita una ejecución satisfactoria** de suites ST ni protocolos PNF. En la última auditoría Docker Compose pudo validar la configuración, pero el daemon de Docker Desktop no estaba disponible para construir/iniciar servicios. Revisar `docs/VALIDACION_LOCAL.md` antes de reportar resultados.
 
 ## Persistencia y migración
 

@@ -6,6 +6,9 @@ import { env } from '../config/env.js';
 
 export async function resetSeed() {
   if (!env.TESTING_ENABLED || env.NODE_ENV === 'production') throw new Error('Reset bloqueado: solo entorno local/test con TESTING_ENABLED=true.');
+  if (env.DB_NAME !== env.DB_SEED_NAME || !/_test$/i.test(env.DB_SEED_NAME)) {
+    throw new Error('Reset bloqueado: DB_NAME y DB_SEED_NAME deben apuntar al mismo esquema aislado cuyo nombre termina en _test.');
+  }
   const conn = await mysql.createConnection({
     host:env.DB_SEED_HOST, port:env.DB_SEED_PORT, database:env.DB_SEED_NAME,
     user:env.DB_SEED_USER, password:env.DB_SEED_PASSWORD, multipleStatements:true

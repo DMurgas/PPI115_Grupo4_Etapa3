@@ -13,7 +13,7 @@ El núcleo implementado corresponde a los cuatro CU principales definidos en Eta
 | Nodos de Aplicación | 3 procesos Node.js + Express | API REST; middleware JWT/RBAC; Servicios de Dominio; Adaptadores Externos; acceso MariaDB/Redis. |
 | Almacén de Sesiones | Redis 7 con ACL | Usuario `biblioteca_app`, acceso restringido al prefijo `biblioteca:*` y comandos mínimos de sesión; guarda sesiones, state/nonce/PKCE y tokens revocados compartidos. |
 | Base de datos centralizada | MariaDB 10.11 / InnoDB | Catálogo, ejemplares, usuarios locales de referencia, roles, reservas, préstamos, devoluciones, multas recibidas de Colecturía, notificaciones, integraciones y auditoría. |
-| Test Runner temporal | Node.js, perfil Compose `testing` | Ejecuta suites ST con cuenta `biblioteca_seed` separada; no forma parte del tráfico de la aplicación. |
+| Test Runner temporal | Node.js, perfil Compose `testing` | Ejecuta suites ST contra MariaDB y Redis aislados; `biblioteca_seed` solo existe en el esquema de pruebas. No forma parte del tráfico de la aplicación. |
 
 ## Flujo de seguridad
 

@@ -4,13 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const base=process.env.PNF_BASE_URL||'http://localhost:8080';
+const base=process.env.PNF_BASE_URL||'http://localhost:8081';
 function compose(args){return execFileSync('docker',['compose',...args],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()}
-function token(){return compose(['run','--rm','test-runner','node','src/mint-dev-token.js','BIB-001']).split(/\s+/).at(-1)}
+function token(){return compose(['--profile','testing','run','--rm','test-runner','node','src/mint-dev-token.js','BIB-001']).split(/\s+/).at(-1)}
 
 const report={protocol:'PNF-01',started_at:new Date().toISOString(),base_url:base,scenario:'10 solicitudes simultáneas al mismo ejemplar por medio del Balanceador'};
 try{
-  compose(['run','--rm','test-runner','node','src/reset-test-data.js']);
+  compose(['--profile','testing','run','--rm','test-runner','node','src/reset-test-data.js']);
   const bearer=token();
   const due_at=new Date(Date.now()+86400000).toISOString();
   const requests=Array.from({length:10},(_,i)=>fetch(`${base}/api/v1/bibliotecario/prestamos`,{

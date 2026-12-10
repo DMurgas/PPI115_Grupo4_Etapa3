@@ -4,9 +4,8 @@
 -- de pruebas antes de integrarlo al entorno institucional.
 -- No contiene datos reales ni credenciales.
 
--- La base biblioteca_ues y las cuentas deben prepararse primero con
--- bootstrap_db_users.sql.template ejecutado por el administrador de BD.
-USE biblioteca_ues;
+-- El cliente de MariaDB debe seleccionar previamente la base objetivo. Compose
+-- selecciona MARIADB_DATABASE; la misma definición sirve para biblioteca_ues_test.
 
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';

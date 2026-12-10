@@ -18,8 +18,8 @@
 - Murgas Hernandez, David Fernando — MH25061
 - Salazar Ponce, Odalis Dayanara — SP25008
 
-**Repositorio:** [Agregar enlace del repositorio del Grupo 4]  
-**Versión:** Borrador técnico de implementación inicial.
+**Repositorio:** https://github.com/DMurgas/PPI115_Grupo4_Etapa3
+**Versión:** Borrador técnico, actualizado con auditoría del 2026-12-09; todavía no entregable.
 
 ## 1. Carátula, cobertura y ajustes
 
@@ -46,7 +46,7 @@ La modalidad de Compose en una sola máquina es solo laboratorio. RESTR-01 exige
 
 Se prepararon 74 tests en `backend/tests/st-suites.test.js`. Los 65 datasets funcionales de ST-01, ST-02, ST-04, ST-07 y ST-10 se asocian a pruebas en código. DS-01.11 es la falla de nodo y se cubre mediante PNF-02. El Test Runner temporal restaura la semilla sintética antes de cada test.
 
-**Resultados no disponibles todavía.** No insertar PASS/FAIL hasta ejecutar en un entorno con Docker, MariaDB y Redis. El código permite ejecutar cada suite por separado con `npm run test:st01`, `test:st02`, `test:st04`, `test:st07` o `test:st10`. Después de ejecutar, completar la tabla:
+**Resultados no disponibles todavía.** En la auditoría del 2026-12-09 Docker Desktop no tenía disponible su daemon Linux. No insertar PASS/FAIL hasta ejecutar en entorno con Docker, MariaDB y Redis. El test runner ahora usa `db-test`/`redis-test` y `resetSeed()` bloquea bases que no terminen en `_test`. Las instrucciones están en README y `VALIDACION_LOCAL.md`. Después de ejecutar, completar la tabla:
 
 | Suite | Herramienta | Datasets ejecutados | PASS | FAIL | Evidencia |
 |---|---|---:|---:|---:|---|
@@ -67,8 +67,9 @@ Completar después de ejecución con 3–5 defectos reales: ID, suite/CU, causa 
 Limitaciones conocidas en el momento de este borrador:
 
 - OIDC real y consulta de perfil INT-05 dependen de configuración/contrato de Grupos 1/3.
-- La API de vigencia del carné del Grupo 2 requiere credencial M2M y CA mkcert; el identificador formal de esta integración adicional debe ser aprobado.
-- INT-02/03 de Colecturía e INT-04 de Mensajería usan stubs hasta recibir sus contratos/credenciales.
+- La API de vigencia del carné del Grupo 2 requiere credencial M2M y CA mkcert; el identificador formal de esta integración adicional debe ser aprobado. La prueba con empleado `EM26001` solo verifica contrato y no completa elegibilidad de préstamo.
+- La E2E de Grupo 2 para la API de multas de Biblioteca se completó. Las APIs de INT-02/03 de Colecturía (Grupo 5) continúan en stub y requieren contrato.
+- Grupo 7 publicó contrato para INT-04, pero aún falta probar envío iniciado desde Biblioteca y recepción; mantener stub hasta completar esa validación.
 - INT-09 con editoriales y PNF-03/04/05 se dejan diferidos según guía Etapa 3.
 - El despliegue en máquinas físicamente independientes y TLS institucional requieren infraestructura y certificados del ecosistema.
 
