@@ -90,8 +90,9 @@ La UI se publica actualmente en `https://biblioteca.campus.ues:8081` y también 
 - `IDP_REDIRECT_URI`: ese mismo origen más `/api/v1/auth/callback`, por ejemplo `https://biblioteca.campus.ues:8081/api/v1/auth/callback`.
 - La URI completa debe quedar registrada idéntica en el cliente del IdP. No usar el callback localhost del `.env.example` para la demo desde VPN.
 - Si cambian el nombre, puerto o protocolo, actualizar `APP_BASE_URL`, `IDP_REDIRECT_URI` y `CORS_ALLOWED_ORIGINS` de forma coordinada.
+- Antes de registrar `biblioteca.campus.dpdns.org:8443` como callback, infraestructura debe hacer que el proxy enrute `/api/v1/auth/callback` al Backend de Biblioteca. La verificación del 2026-12-10 encontró que `/api/v1/health` en ese host devuelve la PWA HTML, mientras el host directo `biblioteca.campus.ues:8081` sí devuelve JSON.
 
-El error de Biblioteca **«El origen no está autorizado»** corresponde al allowlist CORS del Backend; por sí solo no significa que el IdP haya rechazado el login ni que el callback OIDC sea incorrecto. Durante la coordinación se añadieron a la configuración local los orígenes `https://biblioteca.campus.ues:8081`, `https://10.77.4.10:8081`, `https://10.77.4.10:9443` y `https://10.77.4.10.nip.io:9443`, además de las URL localhost. Si se elige otro host para la demo, incluir su origen exacto.
+El error de Biblioteca **«El origen no está autorizado»** corresponde al allowlist CORS del Backend; por sí solo no significa que el IdP haya rechazado el login ni que el callback OIDC sea incorrecto. Durante la coordinación se añadieron a la configuración local los orígenes `https://biblioteca.campus.ues:8081`, `https://10.77.4.10:8081`, `https://10.77.4.10:9443`, `https://10.77.4.10.nip.io:9443` y el proxy del campus `https://biblioteca.campus.dpdns.org:8443`, además de las URL localhost. Si se elige otro host para la demo, incluir su origen exacto.
 
 No se deben subir secretos, llaves privadas, tokens ni archivos `.env` al repositorio.
 
