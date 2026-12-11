@@ -17,10 +17,26 @@ async function api(path,options={}){
   if(!response.ok){if(response.status===401){token='';sessionStorage.removeItem('biblioteca_access_token');showLogin();}throw new Error(data.mensaje||data.error_code||`Error HTTP ${response.status}`)}
   return data;
 }
-function showLogin(){currentUser=null;$('#workspace').classList.add('hidden');$('#login-view').classList.remove('hidden');$('#logout-button').classList.add('hidden');$('#current-user').textContent='Sin sesión'}
+function currentRoleLabel(user){
+  const roles=new Set([
+    ...(Array.isArray(user?.roles)?user.roles:[]),
+    ...(Array.isArray(user?.campus_roles)?user.campus_roles:[])
+  ].map(role=>String(role).trim().toUpperCase()));
+
+  // La dirección prevalece sobre otros roles, igual que en las reglas de la interfaz.
+  if(roles.has('DIRECTOR_BIBLIOTECA')||roles.has('DIRECTOR'))return 'Director de biblioteca';
+  if(roles.has('BIBLIOTECARIO'))return 'Bibliotecario';
+  if(roles.has('DOCENTE'))return 'Docente';
+  if(roles.has('ESTUDIANTE'))return 'Estudiante';
+
+  const userType=String(user?.user_type||'').trim().toUpperCase();
+  const labels={DIRECTOR:'Director de biblioteca',DIRECTOR_BIBLIOTECA:'Director de biblioteca',BIBLIOTECARIO:'Bibliotecario',DOCENTE:'Docente',ESTUDIANTE:'Estudiante'};
+  return labels[userType]||'Rol no definido';
+}
+function showLogin(){currentUser=null;$('#workspace').classList.add('hidden');$('#login-view').classList.remove('hidden');$('#logout-button').classList.add('hidden');$('#current-user').textContent='Sin sesión';$('#current-user-role').textContent='';$('#current-user-role').classList.add('hidden')}
 function showWorkspace(){ $('#login-view').classList.add('hidden');$('#workspace').classList.remove('hidden');$('#logout-button').classList.remove('hidden'); }
 function canBorrow(){const roles=currentUser?.roles||[];const campusRoles=currentUser?.campus_roles||[];return Boolean(currentUser?.local_account_linked&&!roles.includes('DIRECTOR_BIBLIOTECA')&&!campusRoles.includes('DIRECTOR_BIBLIOTECA')&&roles.some(role=>role==='ESTUDIANTE'||role==='DOCENTE'))}
-async function loadMe(){const result=await api('/auth/me');currentUser=result.data;$('#current-user').textContent=currentUser.full_name;$('#welcome-title').textContent='Catálogo bibliográfico';const isDirector=currentUser.roles.includes('DIRECTOR_BIBLIOTECA')||(currentUser.campus_roles||[]).includes('DIRECTOR_BIBLIOTECA');const isLibrarian=currentUser.roles.includes('BIBLIOTECARIO')&&!isDirector;const canOperate=isLibrarian&&currentUser.local_account_linked;$('.staff-tab').classList.toggle('hidden',!isLibrarian);$('.director-tab').classList.toggle('hidden',!isDirector);$('#staff-profile-notice').classList.toggle('hidden',!isLibrarian||canOperate);$('#staff-tools').classList.toggle('hidden',!canOperate);$('[data-view="reservations-view"]').classList.toggle('hidden',!canBorrow());showWorkspace();await searchCatalog('')}
+async function loadMe(){const result=await api('/auth/me');currentUser=result.data;$('#current-user').textContent=currentUser.full_name;$('#current-user-role').textContent=currentRoleLabel(currentUser);$('#current-user-role').classList.remove('hidden');$('#welcome-title').textContent='Catálogo bibliográfico';const isDirector=currentUser.roles.includes('DIRECTOR_BIBLIOTECA')||(currentUser.campus_roles||[]).includes('DIRECTOR_BIBLIOTECA');const isLibrarian=currentUser.roles.includes('BIBLIOTECARIO')&&!isDirector;const canOperate=isLibrarian&&currentUser.local_account_linked;$('.staff-tab').classList.toggle('hidden',!isLibrarian);$('.director-tab').classList.toggle('hidden',!isDirector);$('#staff-profile-notice').classList.toggle('hidden',!isLibrarian||canOperate);$('#staff-tools').classList.toggle('hidden',!canOperate);$('[data-view="reservations-view"]').classList.toggle('hidden',!canBorrow());showWorkspace();await searchCatalog('')}
 async function devLogin(){const institutional_id=$('#demo-user').value;showMessage('#login-message','Conectando con el backend de laboratorio...',true);try{const result=await api('/auth/dev-token',{method:'POST',body:JSON.stringify({institutional_id})});token=result.data.access_token;sessionStorage.setItem('biblioteca_access_token',token);await loadMe();showToast('Sesión local de laboratorio iniciada.')}catch(error){showMessage('#login-message',error.message)}}
 async function oidcLogin(){if($('#oidc-login').disabled)return;window.location.href=`${API}/auth/login`}
 async function logout(){try{await api('/auth/logout',{method:'POST'});}catch(error){showToast(`Aviso al cerrar sesión: ${error.message}`)}finally{token='';sessionStorage.removeItem('biblioteca_access_token');localStorage.removeItem('biblioteca-user-data');for(const name of await caches.keys())await caches.delete(name);showLogin();showMessage('#login-message','La sesión local fue eliminada.',true)}}
