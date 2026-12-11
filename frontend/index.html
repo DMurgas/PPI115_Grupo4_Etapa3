@@ -71,6 +71,17 @@
             <article class="form-card"><span class="eyebrow">CU-03 · Préstamo</span><h2>Registrar préstamo</h2><form id="loan-form"><label>Identificador del usuario</label><input name="institutional_id" placeholder="EST-001" required><label>Código del ejemplar</label><input name="copy_code" placeholder="COP-001" required><label>Modalidad</label><select name="loan_type"><option value="INTERNAL">Interno / sala</option><option value="EXTERNAL">Externo</option></select><label>Fecha y hora de vencimiento</label><input name="due_at" type="datetime-local" required><p class="muted tiny">La fecha límite debe ser definida por el personal bibliotecario conforme a la política aprobada.</p><button class="button button-primary" type="submit">Registrar préstamo</button><p class="form-message" id="loan-message"></p></form></article>
             <article class="form-card"><span class="eyebrow">CU-04 · Devolución</span><h2>Registrar devolución</h2><form id="return-form"><label>Código del préstamo</label><input name="loan_code" placeholder="LOAN-..." required><label>Observaciones del estado</label><textarea name="condition_notes" maxlength="500" rows="3" placeholder="Opcional"></textarea><button class="button button-primary" type="submit">Registrar devolución</button><p class="form-message" id="return-message"></p></form></article>
           </div>
+          <section id="staff-references" class="staff-references">
+            <div class="section-heading"><div><h2>Consultas para operar</h2><p class="muted">Busca identificadores, materiales, ejemplares disponibles y préstamos activos. Selecciona un registro para completar el formulario.</p></div><button id="staff-reference-refresh" class="button button-outline" type="button">Actualizar</button></div>
+            <form id="staff-reference-search" class="searchbar"><span class="search-icon">⌕</span><input id="staff-reference-query" maxlength="120" placeholder="Buscar usuario, material, ejemplar o préstamo..."><button class="button button-primary" type="submit">Buscar</button></form>
+            <div id="staff-reference-meta" class="muted results-meta">Cargando referencias…</div>
+            <div class="staff-reference-grid">
+              <article class="director-summary-panel"><h3>Estudiantes y docentes</h3><div id="staff-reference-users"></div></article>
+              <article class="director-summary-panel"><h3>Materiales</h3><div id="staff-reference-materials"></div></article>
+              <article class="director-summary-panel"><h3>Ejemplares prestables</h3><div id="staff-reference-copies"></div></article>
+              <article class="director-summary-panel"><h3>Préstamos activos</h3><div id="staff-reference-loans"></div></article>
+            </div>
+          </section>
         </section>
         <section id="director-view" class="view-panel hidden">
           <div class="section-heading"><div><span class="eyebrow">Consulta de gestión</span><h2>Panel de Dirección</h2><p class="muted">Información de Biblioteca en modo de solo lectura.</p></div><button id="director-refresh" class="button button-outline" type="button">Actualizar</button></div>
