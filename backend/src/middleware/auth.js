@@ -63,6 +63,10 @@ async function resolveLocalUser(claims) {
 }
 
 export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
+  const allowedRoles = new Set(['ESTUDIANTE', 'DOCENTE', 'BIBLIOTECARIO', 'DIRECTOR_BIBLIOTECA']);
+  const campusRoles = [...new Set((Array.isArray(identity.roles) ? identity.roles : [])
+    .map(role => String(role).toUpperCase())
+    .filter(role => allowedRoles.has(role)))];
   let rows = await query(
     `SELECT user_id, institutional_id, identity_issuer, identity_subject, full_name, email, user_type, status, card_code
        FROM users WHERE identity_issuer = ? AND identity_subject = ? LIMIT 1`,
@@ -72,10 +76,7 @@ export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
     throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta vinculada no está activa en Biblioteca.');
   }
   if (!rows.length) {
-    const allowedRoles = new Set(['ESTUDIANTE', 'DOCENTE', 'BIBLIOTECARIO', 'DIRECTOR_BIBLIOTECA']);
-    const roles = [...new Set((Array.isArray(identity.roles) ? identity.roles : [])
-      .map(role => String(role).toUpperCase())
-      .filter(role => allowedRoles.has(role)))];
+    const roles = campusRoles;
     if (!identity.fullName || !roles.length) {
       throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta OIDC no presenta un perfil de Biblioteca autorizado.');
     }
@@ -126,7 +127,7 @@ export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
         `SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id WHERE ur.user_id = ?`,
         [rows[0].user_id]
       );
-      return { ...rows[0], roles: roleRows.map(row => row.role_code), localAccountLinked: true };
+      return { ...rows[0], roles: roleRows.map(row => row.role_code), campusRoles, localAccountLinked: true };
     }
     return {
       user_id: null,
@@ -139,6 +140,7 @@ export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
       status: 'ACTIVE',
       card_code: null,
       roles,
+      campusRoles,
       localAccountLinked: false
     };
   }
@@ -146,7 +148,7 @@ export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
     `SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id WHERE ur.user_id = ?`,
     [rows[0].user_id]
   );
-  return { ...rows[0], roles: roleRows.map(row => row.role_code), localAccountLinked: true };
+  return { ...rows[0], roles: roleRows.map(row => row.role_code), campusRoles, localAccountLinked: true };
 }
 
 async function authenticateOidcSession(req, res) {
@@ -236,6 +238,32 @@ export function requireRoles(...allowed) {
     if (!req.user.roles.some(role => valid.has(role))) return next(new AppError(403, 'INSUFFICIENT_ROLE', 'El rol no tiene permiso para realizar esta operación.'));
     next();
   };
+}
+
+export function requireBorrowerRole(req, res, next) {
+  const roles = req.user?.roles || [];
+  const campusRoles = req.user?.campusRoles || [];
+  // La dirección tiene acceso de consulta; ese rol prevalece aunque el IdP
+  // entregue además un rol de estudiante o docente para la misma identidad.
+  if (roles.includes('DIRECTOR_BIBLIOTECA') || campusRoles.includes('DIRECTOR_BIBLIOTECA')) {
+    return next(new AppError(403, 'INSUFFICIENT_ROLE', 'El rol de dirección tiene acceso de solo lectura.'));
+  }
+  if (!roles.some(role => role === 'ESTUDIANTE' || role === 'DOCENTE')) {
+    return next(new AppError(403, 'INSUFFICIENT_ROLE', 'Solo estudiantes y docentes pueden realizar reservas.'));
+  }
+  next();
+}
+
+export function requireLibrarianOperator(req, res, next) {
+  const roles = req.user?.roles || [];
+  const campusRoles = req.user?.campusRoles || [];
+  if (roles.includes('DIRECTOR_BIBLIOTECA') || campusRoles.includes('DIRECTOR_BIBLIOTECA')) {
+    return next(new AppError(403, 'INSUFFICIENT_ROLE', 'El rol de dirección tiene acceso de solo lectura.'));
+  }
+  if (!roles.includes('BIBLIOTECARIO')) {
+    return next(new AppError(403, 'INSUFFICIENT_ROLE', 'Solo un bibliotecario puede realizar esta operación.'));
+  }
+  next();
 }
 
 export function requireLocalAccount(req, res, next) {

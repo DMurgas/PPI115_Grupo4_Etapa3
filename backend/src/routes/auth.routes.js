@@ -125,6 +125,7 @@ authRouter.get('/me', requireAuth, asyncHandler(async (req, res) => {
     full_name: req.user.full_name,
     user_type: req.user.user_type,
     roles: req.user.roles,
+    campus_roles: req.user.campusRoles || [],
     local_account_linked: Boolean(req.user.user_id)
   }});
 }));
