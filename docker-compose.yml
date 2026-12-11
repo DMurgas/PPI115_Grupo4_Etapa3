@@ -53,8 +53,10 @@ services:
     environment:
       NODE_ID: biblioteca-nodo-1
       APP_PORT: "3000"
-      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
-    volumes: [./certs:/run/certs:ro]
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/run/campus-ca/campus-ca.crt}
+    volumes:
+      - ./certs:/run/certs:ro
+      - ./infrastructure/certs:/run/campus-ca:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -75,8 +77,10 @@ services:
     environment:
       NODE_ID: biblioteca-nodo-2
       APP_PORT: "3000"
-      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
-    volumes: [./certs:/run/certs:ro]
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/run/campus-ca/campus-ca.crt}
+    volumes:
+      - ./certs:/run/certs:ro
+      - ./infrastructure/certs:/run/campus-ca:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -97,8 +101,10 @@ services:
     environment:
       NODE_ID: biblioteca-nodo-3
       APP_PORT: "3000"
-      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
-    volumes: [./certs:/run/certs:ro]
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/run/campus-ca/campus-ca.crt}
+    volumes:
+      - ./certs:/run/certs:ro
+      - ./infrastructure/certs:/run/campus-ca:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -120,8 +126,10 @@ services:
     environment:
       NODE_ID: biblioteca-test-runner
       APP_PORT: "3000"
-      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
-    volumes: [./certs:/run/certs:ro]
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/run/campus-ca/campus-ca.crt}
+    volumes:
+      - ./certs:/run/certs:ro
+      - ./infrastructure/certs:/run/campus-ca:ro
     depends_on:
       db-test: { condition: service_healthy }
       redis-test: { condition: service_healthy }
@@ -136,7 +144,10 @@ services:
     environment:
       NODE_ID: biblioteca-test-nodo-1
       APP_PORT: "3000"
-    volumes: [./certs:/run/certs:ro]
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/run/campus-ca/campus-ca.crt}
+    volumes:
+      - ./certs:/run/certs:ro
+      - ./infrastructure/certs:/run/campus-ca:ro
     depends_on:
       db-test: { condition: service_healthy }
       redis-test: { condition: service_healthy }
@@ -156,7 +167,10 @@ services:
     environment:
       NODE_ID: biblioteca-test-nodo-2
       APP_PORT: "3000"
-    volumes: [./certs:/run/certs:ro]
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/run/campus-ca/campus-ca.crt}
+    volumes:
+      - ./certs:/run/certs:ro
+      - ./infrastructure/certs:/run/campus-ca:ro
     depends_on:
       db-test: { condition: service_healthy }
       redis-test: { condition: service_healthy }
@@ -176,7 +190,10 @@ services:
     environment:
       NODE_ID: biblioteca-test-nodo-3
       APP_PORT: "3000"
-    volumes: [./certs:/run/certs:ro]
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-/run/campus-ca/campus-ca.crt}
+    volumes:
+      - ./certs:/run/certs:ro
+      - ./infrastructure/certs:/run/campus-ca:ro
     depends_on:
       db-test: { condition: service_healthy }
       redis-test: { condition: service_healthy }

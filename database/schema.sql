@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS roles (
 CREATE TABLE IF NOT EXISTS users (
   user_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   institutional_id VARCHAR(30) NOT NULL,
-  identity_subject VARCHAR(150) NULL,
+  identity_issuer VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  identity_subject VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
   full_name VARCHAR(150) NOT NULL,
   email VARCHAR(190) NULL,
   user_type ENUM('ESTUDIANTE','DOCENTE','BIBLIOTECARIO','DIRECTOR','EMPLEADO') NOT NULL,
@@ -32,7 +33,7 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id),
   UNIQUE KEY uq_users_institutional_id (institutional_id),
-  UNIQUE KEY uq_users_identity_subject (identity_subject),
+  UNIQUE KEY uq_users_identity_issuer_subject (identity_issuer, identity_subject),
   UNIQUE KEY uq_users_card_code (card_code),
   KEY idx_users_name (full_name),
   KEY idx_users_type_status (user_type, status)

@@ -96,19 +96,32 @@ function requireOidcConfiguration() {
     'IDP_TOKEN_URL',
     'IDP_USERINFO_URL',
     'IDP_CLIENT_ID',
-    'IDP_REDIRECT_URI',
-    'IDP_AUDIENCE'
+    'IDP_CLIENT_SECRET',
+    'IDP_REDIRECT_URI'
   ];
   const missing = required.filter(key => !String(env[key] || '').trim());
   if (missing.length) {
     throw new Error(`AUTH_MODE=oidc requiere configuración explícita: ${missing.join(', ')}.`);
   }
   if (env.IDP_PROFILE_MODE !== 'userinfo') {
-    throw new Error('El IdP institucional actual requiere IDP_PROFILE_MODE=userinfo para resolver institutional_id y user_type.');
+    throw new Error('El inicio institucional de Campus requiere IDP_PROFILE_MODE=userinfo.');
   }
   for (const key of ['IDP_ISSUER_URL','IDP_JWKS_URL','IDP_AUTHORIZATION_URL','IDP_TOKEN_URL','IDP_USERINFO_URL','IDP_REDIRECT_URI']) {
     try { new URL(env[key]); }
     catch { throw new Error(`${key} debe ser una URL absoluta válida.`); }
+  }
+  const redirect = new URL(env.IDP_REDIRECT_URI);
+  if (new URL(env.APP_BASE_URL).protocol !== 'https:') {
+    throw new Error('El inicio OIDC requiere APP_BASE_URL por HTTPS para proteger la cookie de sesión.');
+  }
+  if (redirect.pathname !== '/api/v1/auth/callback' || redirect.search || redirect.hash) {
+    throw new Error('IDP_REDIRECT_URI debe ser el callback exacto /api/v1/auth/callback sin query ni fragmento.');
+  }
+  if (new URL(env.APP_BASE_URL).origin !== redirect.origin) {
+    throw new Error('APP_BASE_URL e IDP_REDIRECT_URI deben usar el mismo origen canónico.');
+  }
+  for (const key of ['IDP_ISSUER_URL','IDP_JWKS_URL','IDP_AUTHORIZATION_URL','IDP_TOKEN_URL','IDP_USERINFO_URL']) {
+    if (new URL(env[key]).protocol !== 'https:') throw new Error(`${key} debe usar HTTPS.`);
   }
 }
 

@@ -3,9 +3,8 @@ info:
   title: API — Sistema de Biblioteca Universitaria, Grupo 4
   version: 0.1.0
   description: >-
-    Contrato de implementación inicial de Etapa 3. Los endpoints externos de las
-    contrapartes no se definen aquí; sus rutas y credenciales siguen pendientes de
-    confirmación oficial.
+    Contrato de implementación de Etapa 3. El login institucional usa una sesión
+    propia en cookie HttpOnly; el modo stub local conserva Bearer JWT.
 servers:
   - url: http://localhost:8080/api/v1
     description: Balanceador local de laboratorio
@@ -29,6 +28,11 @@ paths:
         '302': { description: Redirección al IdP configurado }
         '409': { description: OIDC deshabilitado en modo stub de laboratorio }
         '503': { description: Configuración o IdP no disponible }
+  /auth/status:
+    get:
+      summary: Indica si la autenticación institucional está habilitada
+      responses:
+        '200': { description: Estado OIDC, sin exponer secretos }
   /auth/callback:
     get:
       summary: Callback OIDC
@@ -41,10 +45,10 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '303': { description: Regresa a la PWA con access token en fragmento URL }
-        '400': { description: State/código inválido }
-        '401': { description: Respuesta OIDC no válida }
-        '503': { description: IdP o Almacén de Sesiones no disponible }
+        '303': { description: Regresa a la PWA y establece cookie de sesión opaca HttpOnly/Secure }
+        '400': { description: State/código inválido; redirige a la UI con un código de error genérico }
+        '401': { description: Respuesta OIDC no válida; redirige a la UI }
+        '503': { description: IdP o Almacén de Sesiones no disponible; redirige a la UI }
   /auth/dev-token:
     post:
       summary: Emite token sintético local (solo laboratorio)
@@ -63,7 +67,7 @@ paths:
         '404': { description: Ruta deshabilitada fuera del modo stub }
   /auth/me:
     get:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Datos locales de la identidad autenticada
       responses:
         '200': { description: Usuario autenticado y roles locales }
@@ -72,7 +76,7 @@ paths:
         '503': { description: Almacén de Sesiones no disponible }
   /auth/logout:
     post:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Cierra sesión y revoca el jti en Redis compartido
       responses:
         '200': { description: Token revocado }
@@ -80,7 +84,7 @@ paths:
         '503': { description: No se pudo completar revocación }
   /catalogo:
     get:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Consultar y buscar catálogo bibliográfico (CU-01)
       parameters:
         - in: query
@@ -100,7 +104,7 @@ paths:
         '503': { description: MariaDB no disponible }
   /catalogo/{materialId}:
     get:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Consultar detalle de material bibliográfico (CU-01)
       parameters:
         - in: path
@@ -114,7 +118,7 @@ paths:
         '403': { description: Rol sin permiso }
   /reservas:
     post:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Registrar reserva en línea (CU-02)
       description: Solo Estudiante y Docente. La reserva queda vinculada a un ejemplar específico.
       requestBody:
@@ -137,7 +141,7 @@ paths:
         '503': { description: Dependencia no disponible o solvencia no confirmada }
   /reservas/presencial:
     post:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Registrar reserva presencial por bibliotecario (CU-02)
       requestBody:
         required: true
@@ -160,14 +164,14 @@ paths:
         '503': { description: Dependencia no disponible }
   /reservas/mias:
     get:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Consultar reservas del usuario autenticado
       responses:
         '200': { description: Reservas vinculadas al usuario autenticado }
         '401': { description: Token ausente/no válido }
   /bibliotecario/prestamos:
     post:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Registrar préstamo interno o externo (CU-03)
       description: Solo Bibliotecario. Valida identidad, tipo de usuario, carné, solvencia y disponibilidad.
       requestBody:
@@ -193,7 +197,7 @@ paths:
         '503': { description: MariaDB o dependencia externa no disponible }
   /bibliotecario/devoluciones:
     post:
-      security: [{ BearerAuth: [] }]
+      security: [{ BearerAuth: [] }, { OidcSessionCookie: [] }]
       summary: Registrar devolución de préstamo (CU-04)
       requestBody:
         required: true
@@ -272,3 +276,8 @@ components:
       type: http
       scheme: bearer
       description: Credencial M2M svc_biblioteca_* entregada al consumidor por canal privado.
+    OidcSessionCookie:
+      type: apiKey
+      in: cookie
+      name: biblioteca_session
+      description: Sesión opaca HttpOnly/Secure creada por Biblioteca tras validar OIDC.

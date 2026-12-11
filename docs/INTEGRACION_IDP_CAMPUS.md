@@ -1,112 +1,69 @@
-# Integración con el Proveedor de Identidad Campus
+# Inicio de sesión institucional con Campus
 
-**Estado: pendiente de integración real.** Este documento registra el contrato observado en el repositorio `Armand0byte/campus-idp-catalogos` y los ajustes necesarios en Biblioteca. No contiene credenciales ni confirma que el servicio esté desplegado.
+**Actualizado:** 2026-12-11
+**Estado:** modo OIDC activo en los tres nodos; metadata/JWKS y CA comprobados desde el nodo. Falta que una persona autorizada complete el login desde el navegador. No se crean cuentas locales al iniciar sesión.
 
-**Actualización 2026-12-10:** la coordinadora abrió la página web del catálogo del Grupo 1 desde la VPN (`10.77.1.10:8091/grupo01/catalogos`). Esto valida conectividad a esa página; no verifica discovery OIDC, login, JWKS, UserInfo, API de catálogos ni autorización. Los hallazgos de código de abajo corresponden a la copia/revisión del repositorio descrita en este documento y deben reconfirmarse con Grupos 1/3 antes de reportarlos como defectos vigentes.
+## Contrato confirmado por Grupo 1/3
 
-## 1. Evidencia revisada en el IdP
-
-En la versión revisada del repositorio del IdP:
-
-- `config/oidc.php` define `OIDC_ISSUER` (por defecto `http://localhost:8010`), `OIDC_AUDIENCE` (por defecto `campus-api`), `OIDC_KID` y llaves RSA.
-- `app/Services/TokenService.php` emite access tokens RS256 con `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `jti`, `correo`, `rol` y `roles`. El ID token usa el `client_id` como audiencia e incluye `nonce` cuando se le proporciona.
-- `routes/web.php` declara estas rutas: `/.well-known/openid-configuration`, `/.well-known/jwks.json`, `/oidc/authorize`, `/oidc/token` y `/oidc/userinfo`.
-- `/oidc/userinfo` está declarado con middleware `jwt`.
-- `database/seeders/AuthSeeder.php` crea un cliente de demostración `app-demo` con redirect URI `http://localhost:5174/callback`; no corresponde al callback de Biblioteca.
-
-## 2. Bloqueos verificados en el repositorio del IdP
-
-En el ZIP revisado y en la rama `main` consultada:
-
-1. `routes/web.php` importa `App\\Http\\Controllers\\Oidc\\OidcController`, pero esa clase no está presente en `app/Http/Controllers`. Las rutas OIDC declaradas no se pueden considerar operativas hasta que el controlador y sus pruebas estén implementados.
-2. `bootstrap/app.php` contiene dos bloques `return Application::configure(...)`. El primero termina la configuración sin registrar los alias `jwt` y `rol`; el segundo bloque, donde se registran, es inalcanzable. Como `routes/api.php` y `routes/web.php` usan esos alias, el equipo del IdP debe consolidar la configuración en un único retorno.
-3. `docs/AUTH-A.md` menciona un fragmento `routes/web.oidc.snippet.php`, pero ese archivo no aparece en el ZIP revisado. Debe incorporarse correctamente o actualizarse la guía.
-4. No hay evidencia en la rama consultada de una prueba end-to-end del flujo Authorization Code + PKCE. Las pruebas `AuthTest` cubren login local, refresh y logout, no demuestran por sí mismas el flujo OIDC.
-
-Estos puntos deben resolverse en el repositorio del IdP por su equipo propietario. El conector disponible para esta sesión tiene permiso de lectura (`pull`) en ese repositorio, no permiso de escritura.
-
-## 3. Contrato esperado entre Biblioteca e IdP
-
-Una vez que el equipo del IdP implemente y publique las rutas, Biblioteca espera:
-
-| Función | Ruta declarada por el IdP |
+| Dato | Valor |
 |---|---|
-| Discovery | `/.well-known/openid-configuration` |
-| Claves públicas | `/.well-known/jwks.json` |
-| Authorization Code + PKCE | `/oidc/authorize` |
-| Intercambio de código | `POST /oidc/token` |
-| Perfil de identidad | `GET /oidc/userinfo` |
+| Origen canónico de Biblioteca en VPN | `https://10.77.4.10:8081` |
+| Emisor OIDC | `https://10.77.1.10:8444` |
+| Discovery | `https://10.77.1.10:8444/.well-known/openid-configuration` |
+| JWKS | `https://10.77.1.10:8444/.well-known/jwks.json` |
+| Authorization | `https://10.77.1.10:8444/oidc/authorize` |
+| Token | `https://10.77.1.10:8444/oidc/token` |
+| UserInfo | `https://10.77.1.10:8444/oidc/userinfo` |
+| Cliente | `grupo-04-app`, confidencial, autenticación `client_secret_basic` |
+| Callback exacto registrado | `https://10.77.4.10:8081/api/v1/auth/callback` (sin barra final) |
+| Scopes | `openid profile email` |
+| CA del IdP | `infrastructure/certs/campus-ca.crt`; huella SHA-256 `95:BC:DF:ED:E5:F2:DD:ED:6E:0E:11:84:75:5D:CF:D7:BF:98:0D:76:B5:A3:B3:88:95:7C:AD:BE:86:20:5E:1B` |
 
-El `issuer` configurado en Biblioteca debe coincidir exactamente con `OIDC_ISSUER` del IdP. La audiencia del access token debe coincidir exactamente con `OIDC_AUDIENCE` del IdP (actualmente el valor predeterminado es `campus-api`). El `client_id` debe estar registrado en `oidc_clients` y no debe asumirse que `app-demo` sirve para Biblioteca.
+La CA vence el 2026-12-23 a las 05:13 UTC. Solicitar una CA vigente para las pruebas posteriores. El browser también debe confiar en el certificado TLS de Biblioteca; la CA Campus se usa para validar el servidor OIDC, no sustituye el certificado de Biblioteca.
 
-Registrar un cliente propio de Biblioteca con redirect URI exacto:
+## Flujo implementado
 
-`<APP_BASE_URL>/api/v1/auth/callback`
+1. El botón **Iniciar sesión con Campus** solicita `/api/v1/auth/login`; se habilita cuando `AUTH_MODE=oidc`.
+2. Biblioteca genera `state`, `nonce` y PKCE S256, guarda la transacción de un solo uso en Redis y liga el `state` a una cookie `HttpOnly`, `Secure` y `SameSite=Lax`.
+3. El callback intercambia el código por HTTPS con `client_secret_basic` y el mismo `code_verifier`; no envía el secreto en el cuerpo.
+4. Valida firma RS256, issuer, audiencia `grupo-04-app`, vigencia y nonce del ID token. Consulta UserInfo con el access token y exige que `sub` coincida con el ID token.
+5. Crea una sesión opaca en Redis y una cookie propia `HttpOnly`, `Secure`, `SameSite=Lax`. Ningún token OIDC se devuelve al navegador, al almacenamiento web ni a la URL. La cookie se regenera al autenticar y expira a más tardar con los tokens/la política local.
+6. En cada solicitud, Biblioteca busca primero una cuenta enlazada por el par exacto `(identity_issuer, identity_subject)` y usa sus roles locales. Si no existe vínculo local, conserva en la sesión únicamente los datos mínimos de UserInfo y mapea los códigos OIDC exactos aprobados: `ESTUDIANTE`, `DOCENTE`, `G04_BIBLIOTECARIO` y `G04_DIRECTOR_BIBLIOTECA`. No crea filas de usuario ni infiere roles por correo/carnet. Las escrituras requieren `Origin` igual al origen canónico para protección CSRF.
+7. Logout elimina la sesión compartida de Redis y borra la cookie. El balanceador puede enviar solicitudes a cualquiera de los tres nodos.
 
-Para un cliente público SPA/backend de laboratorio, confirmar con el IdP que se utiliza PKCE S256 y que el cliente no requiere secreto. En producción, utilizar HTTPS y la URL institucional definitiva.
+El callback tiene el access log desactivado en `nginx-campus.conf` porque el código y el estado llegan en la query. El proxy conserva la ruta al backend.
 
-## 4. Perfil que Biblioteca necesita
+## Archivos y secretos
 
-El adaptador de Biblioteca obtiene el perfil desde UserInfo cuando `IDP_PROFILE_MODE=userinfo`. Para resolver la identidad local necesita, como mínimo:
+- La CA pública se versiona en `infrastructure/certs/campus-ca.crt` y se monta de solo lectura en los nodos.
+- `NODE_EXTRA_CA_CERTS=/run/campus-ca/campus-ca.crt` se configura mediante el entorno que interpola Compose, antes de arrancar Node. La CA pública se monta por separado de `./certs` para evitar sobreponer el volumen de solo lectura. No desactivar la validación TLS.
+- `IDP_CLIENT_SECRET` se mantiene solo en `.env.runtime`, ignorado por Git, y se inyecta a los nodos por `env_file`. No usar `docker compose config` sin redirigir/proteger la salida: puede expandir secretos.
+- La lista de vínculos de personas del paquete del Grupo 1 no se copia al repositorio. Si se necesita vincular cuentas locales, hacerlo solo tras confirmar cada cuenta con su titular/coordinación.
 
-- `sub`: identificador estable y único del usuario en el IdP.
-- `institutional_id` (o un atributo equivalente acordado, por ejemplo `preferred_username`): código institucional que Biblioteca almacena como `institutional_id`.
-- `user_type`: uno de los tipos que Biblioteca reconoce y que se acuerden entre equipos.
-- `roles`: lista de roles acordados; Biblioteca no debe asignar roles arbitrarios recibidos del proveedor.
-- `name` y `email`, cuando estén disponibles.
+## Preparación local aplicada
 
-El `TokenService` observado en el IdP usa el UUID de `Usuario` como `sub`; el atributo `codigo` del modelo es el candidato natural para `institutional_id`, pero su exposición y nombre final deben confirmarse en el contrato de UserInfo.
+`.env.runtime` contiene la URL/callback y parámetros del cliente, el secreto privado del Grupo 1 y `AUTH_MODE=oidc`. Git ignora este archivo; `.env.example` documenta el cliente con secreto vacío. La base local `biblioteca_ues` se respaldó en `backups/biblioteca-pre-oidc-20261211.sql` (ignorado por Git) y se migró el 2026-12-11; no se crearon ni modificaron filas de usuarios.
 
-### Diferencia de roles que requiere acuerdo
+Validación operativa pendiente:
 
-El OpenAPI del IdP revisado enumera actualmente `ADMIN`, `SOPORTE`, `DOCENTE` y `ESTUDIANTE`. Biblioteca define tipos `ESTUDIANTE`, `DOCENTE`, `BIBLIOTECARIO`, `DIRECTOR` y `EMPLEADO`, además de roles locales de Biblioteca. Por tanto:
+1. Probar desde la VPN con una cuenta habilitada en Campus: inicio, retorno al callback, `/auth/me`, rol y logout. Después probar callback sin/reusado `state`, sesión expirada, rol no autorizado (403) y continuidad entre nodos. Guardar evidencia sin códigos, tokens, cookies, contraseñas ni secretos.
+2. El login OIDC no crea usuarios ni relaciones bibliográficas locales. Para reservas/préstamos, cada identidad debe corresponder a un perfil bibliográfico local activo con su identificador institucional y datos de carné; hasta que exista esa relación, las rutas transaccionales responden `LOCAL_ACCOUNT_REQUIRED`. El inicio de sesión y el catálogo sí funcionan directamente con las cuentas y roles del IdP.
 
-- `ESTUDIANTE` y `DOCENTE` tienen correspondencia nominal inicial, sujeta a confirmación.
-- No se debe convertir automáticamente `ADMIN` o `SOPORTE` en `DIRECTOR_BIBLIOTECA` o `BIBLIOTECARIO`.
-- El IdP y Biblioteca deben acordar cómo representar a Bibliotecario y Director de Biblioteca en UserInfo y cómo se asignan los permisos locales.
-- Mantener `AUTH_AUTO_PROVISION=false` hasta aprobar ese mapeo y probar cuentas reales de cada tipo.
+Ejemplo SQL para vincular una cuenta **solo después de confirmar los valores fuera del repositorio**:
 
+```sql
+UPDATE users
+   SET identity_issuer = 'https://10.77.1.10:8444',
+       identity_subject = '<sub confirmado por Campus>'
+ WHERE institutional_id = '<código de la cuenta local confirmada>'
+   AND status = 'ACTIVE';
+```
 
-Biblioteca mantiene autorización local mediante `user_roles`. `AUTH_AUTO_PROVISION=false` es el valor seguro inicial; habilitar el aprovisionamiento automático únicamente después de aprobar el mapeo de tipos y roles y probarlo con cuentas de cada rol.
+Verificar que cambió exactamente una fila. Para retirar un vínculo, establecer ambos campos a `NULL`; para cambiarlo, confirmar primero el titular y el `sub` con el coordinador. Asignar/retirar roles locales por el procedimiento de administración de Biblioteca.
 
-## 5. Variables en Biblioteca
+## Limitaciones y verificación pendiente
 
-- `AUTH_MODE=stub` permanece para laboratorio hasta completar las pruebas de integración.
-- `IDP_ISSUER_URL`: valor exacto de `OIDC_ISSUER`.
-- `IDP_JWKS_URL`: URL de `/.well-known/jwks.json`.
-- `IDP_AUTHORIZATION_URL`: URL de `/oidc/authorize`.
-- `IDP_TOKEN_URL`: URL de `/oidc/token`.
-- `IDP_USERINFO_URL`: URL de `/oidc/userinfo`.
-- `IDP_CLIENT_ID`: cliente registrado para Biblioteca.
-- `IDP_AUDIENCE`: valor exacto de `OIDC_AUDIENCE` (por defecto, `campus-api`).
-- `IDP_REDIRECT_URI`: callback exacto registrado en el IdP.
-- `IDP_PROFILE_MODE=userinfo`: necesario para obtener el código institucional y tipo de usuario del perfil.
-
-### URL canónica y callback para la VPN
-
-La UI se publica actualmente en `https://biblioteca.campus.ues:8081` y también incluye el SAN IP `10.77.4.10`. Para registrar el cliente OIDC del entorno VPN, acuerden **una URL canónica** y configuren en Biblioteca exactamente:
-
-- `APP_BASE_URL`: origen visible elegido, por ejemplo `https://biblioteca.campus.ues:8081`.
-- `IDP_REDIRECT_URI`: ese mismo origen más `/api/v1/auth/callback`, por ejemplo `https://biblioteca.campus.ues:8081/api/v1/auth/callback`.
-- La URI completa debe quedar registrada idéntica en el cliente del IdP. No usar el callback localhost del `.env.example` para la demo desde VPN.
-- Si cambian el nombre, puerto o protocolo, actualizar `APP_BASE_URL`, `IDP_REDIRECT_URI` y `CORS_ALLOWED_ORIGINS` de forma coordinada.
-- Antes de registrar `biblioteca.campus.dpdns.org:8443` como callback, infraestructura debe hacer que el proxy enrute `/api/v1/auth/callback` al Backend de Biblioteca. La verificación del 2026-12-10 encontró que `/api/v1/health` en ese host devuelve la PWA HTML, mientras el host directo `biblioteca.campus.ues:8081` sí devuelve JSON.
-
-El error de Biblioteca **«El origen no está autorizado»** corresponde al allowlist CORS del Backend; por sí solo no significa que el IdP haya rechazado el login ni que el callback OIDC sea incorrecto. Durante la coordinación se añadieron a la configuración local los orígenes `https://biblioteca.campus.ues:8081`, `https://10.77.4.10:8081`, `https://10.77.4.10:9443`, `https://10.77.4.10.nip.io:9443` y el proxy del campus `https://biblioteca.campus.dpdns.org:8443`, además de las URL localhost. Si se elige otro host para la demo, incluir su origen exacto.
-
-No se deben subir secretos, llaves privadas, tokens ni archivos `.env` al repositorio.
-
-El callback de Biblioteca también vincula el parámetro `state` con una cookie temporal `HttpOnly`, `SameSite=Lax` y limitada a `/api/v1/auth/callback`. Se usa un nombre de cookie por transacción para permitir inicios en pestañas separadas. La validación de esa cookie no sustituye la verificación de `state` de un solo uso almacenado en Redis; ambas comprobaciones deben mantenerse.
-
-## 6. Criterios de aceptación antes de activar OIDC
-
-1. El IdP inicia y `php artisan route:list` muestra las rutas OIDC sin errores de clases ni middleware.
-2. Discovery devuelve metadata coherente con el issuer real, endpoints, JWKS, `code`, `RS256` y PKCE S256.
-3. El cliente de Biblioteca está registrado y solo acepta el callback exacto autorizado.
-4. Una autenticación de prueba completa Authorization Code + PKCE y devuelve access token e ID token válidos.
-5. Biblioteca valida firma, issuer, audiencia, expiración, nonce, `sub`, `jti` y obtiene UserInfo con los atributos acordados.
-6. Se prueban cuentas de Estudiante, Docente, Bibliotecario y Director de Biblioteca; cada una recibe únicamente permisos locales autorizados.
-7. Se prueban state incorrecto/reutilizado o sin cookie del navegador iniciador, código reutilizado, PKCE inválido, token vencido, cuenta inactiva y fallo de Redis.
-8. Se verifica logout y se documenta el comportamiento de sesión tanto en Biblioteca como en el IdP.
-
-**Hasta satisfacer estos criterios, no cambiar `AUTH_MODE` a `oidc` en el entorno operativo ni presentar la integración como completada.**
+- El certificado que usa el listener HTTPS de Biblioteca debe ser confiable para el navegador de quien prueba y contener `10.77.4.10` en el SAN. La captura de entrada anterior no demuestra confianza TLS ni OIDC.
+- La CA Campus entregada permite a Node validar el IdP solo mientras siga vigente. Los contenedores deben recrearse para cargar `NODE_EXTRA_CA_CERTS`.
+- La migración se aplicó a la base local; OIDC está habilitado y el modo `stub`/botón de laboratorio están deshabilitados en el despliegue operativo. La reconstrucción y el endpoint de estado se deben confirmar en esta actualización. No se ha completado un login E2E en navegador.
+- Los roles y operaciones del piloto deben confirmarse con el coordinador. No elevar `DIRECTOR` a bibliotecario por jerarquía presumida.

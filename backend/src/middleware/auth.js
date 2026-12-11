@@ -1,16 +1,12 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { jwtVerify } from 'jose';
 import { env } from '../config/env.js';
 import { redis, redisKey } from '../config/redis.js';
 import { query } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
-import { fetchOidcUserInfo } from '../adapters/idp.adapter.js';
+import { readCookie } from '../utils/oidc-state.js';
 
-let jwks;
-function getJwks() {
-  if (!env.IDP_JWKS_URL) throw new AppError(503, 'IDENTITY_PROVIDER_NOT_CONFIGURED', 'El proveedor de identidad no está configurado.');
-  if (!jwks) jwks = createRemoteJWKSet(new URL(env.IDP_JWKS_URL), { timeoutDuration: env.HTTP_TIMEOUT_MS });
-  return jwks;
-}
+const SESSION_COOKIE = 'biblioteca_session';
+const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 function extractRoles(claims) {
   const raw = [
@@ -63,11 +59,81 @@ async function resolveLocalUser(claims) {
   const localRoles = roleRows.map(r => r.role_code);
   const trustedRoles = extractRoles(claims);
   // El usuario solo recibe los permisos asignados localmente; claims externos no elevan RBAC.
-  return { ...rows[0], roles: localRoles, tokenRoles: trustedRoles, claims };
+  return { ...rows[0], roles: localRoles, tokenRoles: trustedRoles, claims, localAccountLinked: true };
+}
+
+export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
+  const rows = await query(
+    `SELECT user_id, institutional_id, identity_issuer, identity_subject, full_name, email, user_type, status, card_code
+       FROM users WHERE identity_issuer = ? AND identity_subject = ? LIMIT 1`,
+    [issuer, subject]
+  );
+  if (rows.length && rows[0].status !== 'ACTIVE') {
+    throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta vinculada no está activa en Biblioteca.');
+  }
+  if (!rows.length) {
+    if (!identity.institutionalId || !identity.fullName || !Array.isArray(identity.roles) || !identity.roles.length) {
+      throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta OIDC no presenta un perfil de Biblioteca autorizado.');
+    }
+    return {
+      user_id: null,
+      institutional_id: identity.institutionalId,
+      identity_issuer: issuer,
+      identity_subject: subject,
+      full_name: identity.fullName,
+      email: identity.email || null,
+      user_type: identity.userType,
+      status: 'ACTIVE',
+      card_code: null,
+      roles: identity.roles,
+      localAccountLinked: false
+    };
+  }
+  const roleRows = await query(
+    `SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id WHERE ur.user_id = ?`,
+    [rows[0].user_id]
+  );
+  return { ...rows[0], roles: roleRows.map(row => row.role_code), localAccountLinked: true };
+}
+
+async function authenticateOidcSession(req, res) {
+  const sessionId = readCookie(req.headers.cookie, SESSION_COOKIE);
+  if (!SESSION_ID_PATTERN.test(sessionId)) throw new AppError(401, 'SESSION_MISSING', 'Inicia sesión con Campus para continuar.');
+
+  let session;
+  try {
+    const serialized = await redis.get(redisKey(`session:${sessionId}`));
+    if (!serialized) throw new AppError(401, 'SESSION_EXPIRED', 'La sesión de Campus expiró. Inicia sesión nuevamente.');
+    session = JSON.parse(serialized);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    if (error instanceof SyntaxError) throw new AppError(401, 'SESSION_INVALID', 'La sesión de Biblioteca no es válida.');
+    throw new AppError(503, 'SESSION_STORE_UNAVAILABLE', 'El Almacén de Sesiones no está disponible.');
+  }
+  if (session.issuer !== env.IDP_ISSUER_URL || !session.subject || Number(session.expiresAt) <= Math.floor(Date.now() / 1000)) {
+    await redis.del(redisKey(`session:${sessionId}`));
+    throw new AppError(401, 'SESSION_EXPIRED', 'La sesión de Campus expiró. Inicia sesión nuevamente.');
+  }
+
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    const expectedOrigin = new URL(env.APP_BASE_URL).origin;
+    if (req.get('origin') !== expectedOrigin) {
+      throw new AppError(403, 'CSRF_ORIGIN_REJECTED', 'El origen de la solicitud no está autorizado.');
+    }
+  }
+
+  req.user = await resolveOidcLocalUser(session.issuer, session.subject, session);
+  req.auth = { sessionId, exp: session.expiresAt, claims: { iss: session.issuer, sub: session.subject } };
+  res.setHeader('Cache-Control', 'no-store');
 }
 
 export async function requireAuth(req, res, next) {
   try {
+    if (env.AUTH_MODE === 'oidc') {
+      await authenticateOidcSession(req, res);
+      return next();
+    }
+
     const header = req.headers.authorization || '';
     const match = header.match(/^Bearer\s+(.+)$/i);
     if (!match) throw new AppError(401, 'TOKEN_MISSING', 'Se requiere un token Bearer válido.');
@@ -78,12 +144,7 @@ export async function requireAuth(req, res, next) {
         verified = await jwtVerify(match[1], new TextEncoder().encode(env.JWT_DEV_SECRET), {
           issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE, clockTolerance: env.IDP_CLOCK_SKEW_SECONDS
         });
-      } else {
-        verified = await jwtVerify(match[1], getJwks(), {
-          issuer: env.IDP_ISSUER_URL, audience: env.IDP_AUDIENCE || env.IDP_CLIENT_ID,
-          clockTolerance: env.IDP_CLOCK_SKEW_SECONDS
-        });
-      }
+      } else throw new AppError(401, 'TOKEN_INVALID', 'El token Bearer no está habilitado en el modo institucional.');
     } catch (err) {
       if (err instanceof AppError) throw err;
       if (err?.code === 'ERR_JWT_EXPIRED') throw new AppError(401, 'TOKEN_EXPIRED', 'El token ha expirado.');
@@ -93,11 +154,6 @@ export async function requireAuth(req, res, next) {
       throw new AppError(401, 'TOKEN_INVALID', 'El token no es válido.');
     }
     let claims = verified.payload;
-    if (env.AUTH_MODE === 'oidc' && env.IDP_PROFILE_MODE === 'userinfo') {
-      const profile = await fetchOidcUserInfo(match[1]);
-      if (profile.sub !== verified.payload.sub) throw new AppError(401, 'IDENTITY_PROFILE_MISMATCH', 'El perfil INT-05 no corresponde al sujeto del token validado.');
-      claims = { ...verified.payload, ...profile, sub: verified.payload.sub };
-    }
     if (!claims.jti) throw new AppError(401, 'TOKEN_INVALID', 'El token no contiene identificador de revocación (jti).');
     try {
       if (env.TESTING_ENABLED && env.NODE_ENV !== 'production' && process.env.REDIS_STUB_FAILURE === '1') {
@@ -129,7 +185,22 @@ export function requireRoles(...allowed) {
   };
 }
 
+export function requireLocalAccount(req, res, next) {
+  if (!req.user?.user_id) {
+    return next(new AppError(403, 'LOCAL_ACCOUNT_REQUIRED', 'La cuenta Campus inició sesión, pero aún necesita un registro local de Biblioteca para esta operación.'));
+  }
+  next();
+}
+
 export async function revokeCurrentToken(req) {
+  if (req.auth?.sessionId) {
+    try {
+      await redis.del(redisKey(`session:${req.auth.sessionId}`));
+      return true;
+    } catch {
+      throw new AppError(503, 'SESSION_STORE_UNAVAILABLE', 'No fue posible cerrar la sesión de Campus.');
+    }
+  }
   const { jti, exp } = req.auth || {};
   if (!jti) throw new AppError(401, 'TOKEN_INVALID', 'No se pudo identificar la sesión.');
   const ttl = Math.max(1, Math.min(Number(exp || 0) - Math.floor(Date.now() / 1000), env.SESSION_TTL_SECONDS));

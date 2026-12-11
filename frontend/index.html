@@ -24,9 +24,9 @@
           <p>Consulta el catálogo bibliográfico y accede a los servicios de biblioteca de la sede universitaria.</p>
           <div class="login-panel">
             <h2>Iniciar sesión</h2>
-            <p class="muted">El inicio institucional se habilitará al recibir la configuración OIDC del ecosistema. Para el laboratorio puedes utilizar una identidad sintética.</p>
-            <label for="demo-user">Usuario de prueba</label>
-            <select id="demo-user">
+            <p class="muted">Accede exclusivamente con tu cuenta institucional de Campus.</p>
+            <label id="demo-user-label" for="demo-user" hidden>Usuario de prueba</label>
+            <select id="demo-user" hidden>
               <option value="EST-001">Estudiante · EST-001</option>
               <option value="DOC-001">Docente · DOC-001</option>
               <option value="BIB-001">Bibliotecario · BIB-001</option>
@@ -34,10 +34,10 @@
               <option value="EST-002">Estudiante con multa · EST-002</option>
               <option value="VR24001">Estudiante de prueba · VR24001</option>
             </select>
-            <button id="demo-login" class="button button-primary button-full" type="button">Entrar al entorno de laboratorio</button>
-            <button id="oidc-login" class="button button-outline button-full" type="button">Iniciar sesión institucional</button>
+            <button id="demo-login" class="button button-primary button-full" type="button" hidden>Entrar al entorno de laboratorio</button>
+            <button id="oidc-login" class="button button-outline button-full" type="button" disabled>Iniciar sesión con Campus</button>
             <p id="login-message" class="form-message" role="status"></p>
-            <small class="warning-note">El acceso de laboratorio no es autenticación institucional y debe permanecer deshabilitado en producción.</small>
+            <small id="lab-warning" class="warning-note" hidden>El acceso de laboratorio no es autenticación institucional y debe permanecer deshabilitado en producción.</small>
           </div>
         </div>
         <aside class="login-art">
@@ -72,7 +72,7 @@
         </section>
       </section>
     </main>
-    <footer><span>Universidad de El Salvador · PPI115 · Grupo 4</span><span>Prototipo de Etapa 3 · Entorno de laboratorio</span></footer>
+    <footer><span>Universidad de El Salvador · PPI115 · Grupo 4</span><span>Acceso institucional · VPN UES</span></footer>
   </div>
   <div id="toast" class="toast hidden" role="status"></div>
   <script src="/app.js" type="module"></script>

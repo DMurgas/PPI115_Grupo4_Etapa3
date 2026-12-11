@@ -10,5 +10,5 @@ backups/
 *.log
 .DS_Store
 Thumbs.db
-certs/
+/certs/
 evidence/runtime/

@@ -49,6 +49,7 @@ Path('.env.runtime').write_text(runtime_env + 'TESTING_ENABLED=false\n')
 # Temporary test runner uses an isolated database and Redis namespace; it never receives the MariaDB root password.
 testing_env = filtered({'MARIADB_ROOT_PASSWORD'})
 test_overrides = {
+    'AUTH_MODE':'stub',
     'DB_HOST':'db-test', 'DB_NAME':'biblioteca_ues_test',
     'DB_SEED_HOST':'db-test', 'DB_SEED_NAME':'biblioteca_ues_test',
     'REDIS_URL':'redis://redis-test:6379', 'REDIS_KEY_PREFIX':'biblioteca_test'

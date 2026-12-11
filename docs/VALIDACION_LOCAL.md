@@ -2,6 +2,15 @@
 
 **Revisión base:** 2026-12-09 (histórica); la actualización vigente está fechada abajo. Este archivo no sustituye los artefactos de evidencia de la entrega.
 
+## Actualización de OIDC — 2026-12-11
+
+- Grupo 1/3 entregó el emisor `https://10.77.1.10:8444`, endpoints, cliente confidencial `grupo-04-app`, autenticación `client_secret_basic`, callback exacto `https://10.77.4.10:8081/api/v1/auth/callback` y CA pública.
+- Se implementaron el intercambio Basic + PKCE, validación del ID token y UserInfo, sesión opaca compartida en Redis, cookie segura HttpOnly, cierre de sesión y verificación de origen en escrituras. La UI ya no recibe tokens OIDC en el fragmento ni los guarda en almacenamiento web.
+- La CA pública de Campus quedó en `infrastructure/certs/campus-ca.crt`, se verificó su huella contra la guía y se montó para los nodos Node mediante `NODE_EXTRA_CA_CERTS`.
+- La configuración privada `.env.runtime` usa `AUTH_MODE=oidc`; el secreto del cliente permanece en ese archivo ignorado por Git. La base se respaldó y migró; no se crearon ni modificaron filas de usuarios. El acceso sintético no está habilitado en el despliegue operativo.
+- Se comprobó previamente que el discovery y JWKS de Campus responden HTTP 200 desde un nodo, usando la CA pública montada. Esta actualización debe confirmar la reconstrucción, `/auth/status` (`institutional_login_enabled=true`, `lab_login_enabled=false`) y login E2E desde navegador. La CA recibida expira el 2026-12-23 05:13 UTC; renovar antes de continuar después de esa fecha.
+- Actualización: `app1`, `app2` y `app3` quedaron `healthy`; `db` y `redis` también están saludables y `nginx-campus` está activo. Desde `app1`, `/api/v1/auth/status` devolvió HTTP 200 con login institucional `true` y laboratorio `false`; `/api/v1/auth/login` respondió 302 hacia `/oidc/authorize` de Campus y emitió la cookie de estado; `/api/v1/auth/dev-token` devolvió 404. Esto comprueba configuración y redirección OIDC, no la autenticación final de una persona. La coordinadora debe completar el login en navegador.
+
 ## Actualización de coordinación — 2026-12-10
 
 - La coordinadora reportó que el sitio de Biblioteca ya funciona en la VPN y abrió desde su equipo `https://10.77.1.10:8091/grupo01/catalogos` correctamente. La prueba de TCP en ese destino devolvió `TcpTestSucceeded: True` después de agregar una ruta persistente a `10.77.0.0/16` vía `10.77.4.1` y configurar DNS `10.77.0.2` en el adaptador SoftEther. Este resultado verifica esa conexión web entre grupos, no OIDC, las APIs externas ni las suites del núcleo.

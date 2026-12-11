@@ -1,10 +1,14 @@
 # Auditoría general de Etapa 3
 
-**Fecha:** 2026-12-10
+**Fecha:** 2026-12-11
 **Proyecto:** Sistema de Biblioteca Universitaria — Grupo 4
 **Base:** rúbricas de Etapas 1 y 3, ficha PPI115 de los ocho grupos, documentación y código del repositorio, y estado de coordinación reportado por la coordinadora.
 
 ## Dictamen
+
+### Actualización de autenticación — 2026-12-11
+
+Grupo 1/3 entregó la configuración OIDC y la coordinadora confirmó que las cuentas con sus roles ya existen en el IdP. Biblioteca se configura en modo `oidc`: no crea usuarios ni ofrece login sintético en el despliegue operativo. El catálogo queda accesible tras validar identidad y rol; las operaciones que requieren el perfil bibliográfico local permanecen bloqueadas hasta relacionar cada identidad autorizada con su registro local existente. Metadata/JWKS se comprobaron desde un nodo; falta una prueba real de navegador, rol y logout y guardar evidencia. La integración está implementada y habilitada, pero el CU-05 no se declara cerrado hasta ese E2E.
 
 El núcleo del sistema está implementado en el repositorio y la coordinadora confirmó que Biblioteca está publicada en la VPN y funciona. También abrió correctamente desde la VPN el catálogo del Grupo 1 en `https://10.77.1.10:8091/grupo01/catalogos`, después de agregar una ruta persistente a `10.77.0.0/16` por `10.77.4.1` y configurar el DNS VPN `10.77.0.2`.
 
@@ -14,7 +18,7 @@ Eso confirma conectividad web entre esos dos equipos, pero no demuestra el contr
 
 | Grupo | Sistema / responsabilidad según la ficha | ¿Biblioteca necesita integración directa? | Situación para Grupo 4 |
 |---|---|---|---|
-| 1 y 3 | Proveedor institucional de Identidad y Catálogos; infraestructura/proxy del campus | **Sí.** INT-01 autenticación/OIDC e INT-05 perfil/atributos; confirmar el alcance de catálogos y completar la ruta institucional | La coordinadora puede iniciar sesión en modo de laboratorio como `Estudiante Sintético 002` y ve cinco materiales; la captura no muestra la URL utilizada. Un healthcheck previo a `biblioteca.campus.dpdns.org:8443/api/v1/health` devolvió HTML de la PWA, así que falta repetirlo en el host exacto usado por el navegador. Siguen pendientes discovery/issuer, cliente, callback, claims/roles, cuentas de prueba, confianza TLS y las pruebas OIDC reales. |
+| 1 y 3 | Proveedor institucional de Identidad y Catálogos; infraestructura/proxy del campus | **Sí.** INT-01 autenticación/OIDC e INT-05 perfil/atributos; confirmar el alcance de catálogos y completar la vinculación local | Grupo 1 entregó discovery/JWKS, endpoints, cliente `grupo-04-app`, callback exacto para `10.77.4.10:8081` y CA temporal. Se aplicó la migración local y se desplegó el flujo OIDC en nodos saludables; falta vincular una cuenta autorizada por `(issuer, sub)`, acordar permisos locales, activar `AUTH_MODE=oidc` y probar login real. La captura anterior de login sintético no demuestra OIDC. Confirmar alcance de catálogos comunes. |
 | 2 | Registro de Personas y emisión/renovación de carné; además consume la consulta de multas de Biblioteca | **Sí.** Biblioteca consulta vigencia de carné; Grupo 2 consulta multas de Biblioteca | El Grupo 2 reportó la E2E de la API de multas (`EST-001`, `EST-002`, 404 fail-closed) como completada. El contrato, token de prueba y CA de vigencia están documentados; falta ejecutar desde el adaptador de Biblioteca con un carné de estudiante/docente elegible. `EM26001` es empleado y solo sirve para comprobar el contrato del endpoint. Aprobar el ID formal de esta integración adicional: no es INT-05. |
 | 4 | Biblioteca (este proyecto) | — | Publicación VPN reportada como operativa; después del ajuste CORS, los tres nodos, MariaDB y Redis se observaron saludables. Una captura posterior confirma login sintético de laboratorio y catálogo con cinco materiales; no prueba OIDC institucional ni suites ST/PNF. |
 | 5 | Recaudación de Ingresos / Colecturía | **Sí, dependencia crítica.** INT-02 consulta solvencia e INT-03 registra multa tardía | No se ha recibido contrato real confirmado ni se ha realizado E2E. Los adaptadores permanecen en stub. Solicitar URL/puerto, rutas, JSON, auth M2M, CA, errores, idempotencia, casos solvente/insolvente y datos/ventana de prueba. |
@@ -44,7 +48,7 @@ La ficha también describe editoriales como intercambio bibliográfico. INT-09 q
 
 ## Pendientes externos ordenados por prioridad
 
-1. **Grupos 1/3 e infraestructura:** enrutar `/api/` del dominio proxy hacia Biblioteca y acordar CA/certificado; después recibir contrato/configuración real del IdP, registrar cliente, acordar mapeo de claims y roles, probar login/logout, aportar evidencia del hash robusto del IdP y aclarar catálogos comunes. Mantener stub hasta terminar las pruebas.
+1. **Grupos 1/3 e infraestructura:** vincular una cuenta local autorizada, acordar permisos locales, confiar el certificado de Biblioteca en el navegador, activar OIDC y completar login/logout entre nodos. Renovar la CA antes de su vencimiento y aclarar el alcance de catálogos comunes. Mantener stub hasta terminar la prueba.
 2. **Grupo 5:** iniciar coordinación para INT-02 solvencia e INT-03 registro de multa. No cambiar a REAL ni asegurar solvencia o multa registrada sin respuestas verificadas.
 3. **Grupo 7:** solicitar token por canal privado, activar solo Mensajería HTTP y comprobar reserva, aviso de vencimiento y recepción. No activar ni compartir secretos en Git.
 4. **Grupo 2:** conservar evidencia de su E2E de multas; probar la consulta de vigencia desde Biblioteca con un carné de estudiante/docente y decidir con docente/contraparte el identificador de integración de esa API.

@@ -1,113 +1,136 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { redis, redisKey } from '../config/redis.js';
-import { requireAuth, revokeCurrentToken } from '../middleware/auth.js';
+import { requireAuth, resolveOidcLocalUser, revokeCurrentToken } from '../middleware/auth.js';
 import { asyncHandler, AppError } from '../utils/errors.js';
-import { createOidcAuthorizationUrl, consumeOidcState } from '../adapters/idp.adapter.js';
+import { createOidcAuthorizationUrl, consumeOidcState, exchangeOidcCode } from '../adapters/idp.adapter.js';
 import { createDevToken } from '../utils/dev-token.js';
 import { oidcStateCookieName, readCookie, isOidcStateBound } from '../utils/oidc-state.js';
 
 export const authRouter = Router();
 
-// Inicio OIDC Authorization Code + PKCE. Redis conserva state/nonce/verifier compartidos entre nodos.
+const SESSION_COOKIE = 'biblioteca_session';
+const SESSION_COOKIE_PATH = '/api/v1';
+
+function sessionCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: SESSION_COOKIE_PATH
+  };
+}
+
+authRouter.get('/status', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    institutional_login_enabled: env.AUTH_MODE === 'oidc',
+    lab_login_enabled: env.AUTH_MODE === 'stub' && env.NODE_ENV !== 'production'
+  });
+});
+
+// Inicio OIDC Authorization Code + PKCE. Redis comparte state/nonce/verifier entre nodos.
 authRouter.get('/login', asyncHandler(async (req, res) => {
   if (env.AUTH_MODE !== 'oidc') {
-    if (env.TESTING_ENABLED && env.NODE_ENV !== 'production' && process.env.IDP_STUB_FAILURE === '1') throw new AppError(503, 'IDENTITY_PROVIDER_UNAVAILABLE', 'Falla del IdP inyectada para pruebas de laboratorio.');
-    return res.status(409).json({ error_code:'OIDC_NOT_ENABLED', mensaje:'El inicio OIDC no está habilitado en modo stub.', detalle:null });
+    return res.status(409).json({ error_code: 'OIDC_NOT_ENABLED', mensaje: 'El inicio institucional todavía no está habilitado.', detalle: null });
   }
   const { url, state } = await createOidcAuthorizationUrl();
   const cookieName = oidcStateCookieName(state);
   if (!cookieName) throw new AppError(500, 'OIDC_STATE_INVALID', 'No se pudo generar un estado OIDC válido.');
+  res.setHeader('Cache-Control', 'no-store');
   res.cookie(cookieName, state, {
-    httpOnly: true,
-    secure: env.APP_BASE_URL.startsWith('https://'),
-    sameSite: 'lax',
+    ...sessionCookieOptions(),
     path: '/api/v1/auth/callback',
     maxAge: 5 * 60 * 1000
   });
   res.redirect(302, url);
 }));
 
-authRouter.get('/callback', asyncHandler(async (req, res) => {
-  if (env.AUTH_MODE !== 'oidc') throw new AppError(409, 'OIDC_NOT_ENABLED', 'OIDC no está habilitado.');
+authRouter.get('/callback', async (req, res) => {
+  if (env.AUTH_MODE !== 'oidc') {
+    return res.status(409).json({ error_code: 'OIDC_NOT_ENABLED', mensaje: 'El inicio institucional todavía no está habilitado.', detalle: null });
+  }
+
   const state = typeof req.query.state === 'string' ? req.query.state : '';
-  const cookieName = oidcStateCookieName(state);
-  const cookieState = cookieName ? readCookie(req.headers.cookie, cookieName) : '';
-  if (cookieName) {
-    res.clearCookie(cookieName, {
-      httpOnly: true,
-      secure: env.APP_BASE_URL.startsWith('https://'),
-      sameSite: 'lax',
+  const stateCookie = oidcStateCookieName(state);
+  const cookieState = stateCookie ? readCookie(req.headers.cookie, stateCookie) : '';
+  if (stateCookie) {
+    res.clearCookie(stateCookie, {
+      ...sessionCookieOptions(),
       path: '/api/v1/auth/callback'
     });
   }
-  if (!isOidcStateBound(state, cookieState)) {
-    throw new AppError(400, 'OIDC_STATE_INVALID', 'El estado OIDC no corresponde al navegador que inició el acceso.');
-  }
-  const stateData = await consumeOidcState(state);
-  if (req.query.error) throw new AppError(401, 'IDENTITY_PROVIDER_REJECTED', 'El proveedor de identidad rechazó la autenticación.');
-  if (!req.query.code) throw new AppError(400, 'OIDC_CODE_MISSING', 'No se recibió el código de autorización.');
-  if (!env.IDP_TOKEN_URL || !env.IDP_JWKS_URL) throw new AppError(503, 'IDENTITY_PROVIDER_NOT_CONFIGURED', 'Falta configurar token endpoint o JWKS.');
-  const form = new URLSearchParams({
-    grant_type:'authorization_code', code:String(req.query.code), redirect_uri:env.IDP_REDIRECT_URI,
-    client_id:env.IDP_CLIENT_ID, code_verifier:stateData.verifier
-  });
-  if (env.IDP_CLIENT_SECRET) form.set('client_secret', env.IDP_CLIENT_SECRET);
-  let tokenResponse;
+
   try {
-    const response = await fetch(env.IDP_TOKEN_URL, {
-      method:'POST', headers:{ 'content-type':'application/x-www-form-urlencoded', accept:'application/json' }, body:form,
-      signal:AbortSignal.timeout(env.HTTP_TIMEOUT_MS)
+    if (!isOidcStateBound(state, cookieState)) {
+      throw new AppError(400, 'OIDC_STATE_INVALID', 'El estado OIDC no corresponde al navegador que inició el acceso.');
+    }
+    const stateData = await consumeOidcState(state);
+    if (req.query.error) throw new AppError(401, 'IDENTITY_PROVIDER_REJECTED', 'Campus rechazó la autenticación.');
+    if (typeof req.query.code !== 'string' || !req.query.code) {
+      throw new AppError(400, 'OIDC_CODE_MISSING', 'No se recibió el código de autorización.');
+    }
+
+    const identity = await exchangeOidcCode({
+      code: req.query.code,
+      verifier: stateData.verifier,
+      nonce: stateData.nonce
     });
-    if (!response.ok) throw new Error(`Token endpoint HTTP ${response.status}`);
-    tokenResponse = await response.json();
-  } catch {
-    throw new AppError(503, 'IDENTITY_PROVIDER_UNAVAILABLE', 'No fue posible completar el intercambio del código OIDC.');
+
+    // No se enlazan cuentas por correo, carnet o roles del IdP: el par issuer + sub
+    // debe estar asociado previamente a una cuenta local activa.
+    await resolveOidcLocalUser(identity.issuer, identity.subject, identity);
+
+    const sessionId = crypto.randomBytes(32).toString('base64url');
+    const ttl = Math.max(1, identity.expiresAt - Math.floor(Date.now() / 1000));
+    try {
+      await redis.set(redisKey(`session:${sessionId}`), JSON.stringify(identity), { EX: ttl });
+    } catch {
+      throw new AppError(503, 'SESSION_STORE_UNAVAILABLE', 'No fue posible crear la sesión compartida.');
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.cookie(SESSION_COOKIE, sessionId, { ...sessionCookieOptions(), maxAge: ttl * 1000 });
+    return res.redirect(303, `${env.APP_BASE_URL}/`);
+  } catch (error) {
+    res.setHeader('Cache-Control', 'no-store');
+    const allowedCodes = new Set([
+      'OIDC_STATE_INVALID', 'IDENTITY_PROVIDER_REJECTED', 'OIDC_CODE_MISSING',
+      'IDENTITY_PROVIDER_NOT_CONFIGURED', 'IDENTITY_PROVIDER_UNAVAILABLE',
+      'UPSTREAM_INVALID_RESPONSE', 'TOKEN_INVALID', 'TOKEN_EXPIRED',
+      'IDENTITY_PROFILE_REJECTED', 'IDENTITY_PROFILE_MISMATCH',
+      'IDENTITY_NOT_AUTHORIZED', 'IDENTITY_ROLE_AMBIGUOUS', 'SESSION_STORE_UNAVAILABLE'
+    ]);
+    const code = allowedCodes.has(error?.errorCode) ? error.errorCode : 'IDENTITY_PROVIDER_UNAVAILABLE';
+    const target = new URL('/', env.APP_BASE_URL);
+    target.searchParams.set('auth_error', code);
+    return res.redirect(303, target.toString());
   }
-  if (!tokenResponse.access_token || !tokenResponse.id_token) throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'El proveedor no devolvió access_token e id_token.');
-  const keyset = createRemoteJWKSet(new URL(env.IDP_JWKS_URL), { timeoutDuration:env.HTTP_TIMEOUT_MS });
-  let accessClaims;
-  try {
-    const idVerified = await jwtVerify(tokenResponse.id_token, keyset, {
-      issuer:env.IDP_ISSUER_URL, audience:env.IDP_CLIENT_ID, clockTolerance:env.IDP_CLOCK_SKEW_SECONDS
-    });
-    if (idVerified.payload.nonce !== stateData.nonce) throw new Error('nonce mismatch');
-    // El access token debe ser JWT firmado por el IdP y contener jti para revocación distribuida.
-    const accessVerified = await jwtVerify(tokenResponse.access_token, keyset, {
-      issuer:env.IDP_ISSUER_URL, audience:env.IDP_AUDIENCE || env.IDP_CLIENT_ID,
-      clockTolerance:env.IDP_CLOCK_SKEW_SECONDS
-    });
-    if (accessVerified.payload.sub !== idVerified.payload.sub) throw new Error('subject mismatch');
-    if (!accessVerified.payload.jti || !accessVerified.payload.exp) throw new Error('jti/exp missing');
-    accessClaims = accessVerified.payload;
-  } catch {
-    throw new AppError(401, 'TOKEN_INVALID', 'La respuesta OIDC no pudo validarse (issuer, audience, firma, nonce o jti).');
-  }
-  // La sesión se registra en Redis; todos los nodos consultan este mismo almacén.
-  const sessionTtl = Math.max(1, Math.min(Number(accessClaims.exp) - Math.floor(Date.now()/1000), env.SESSION_TTL_SECONDS));
-  try { await redis.set(redisKey(`session:${accessClaims.jti}`), String(accessClaims.sub), { EX:sessionTtl }); }
-  catch { throw new AppError(503, 'SESSION_STORE_UNAVAILABLE', 'No fue posible crear la sesión compartida.'); }
-  // Fragmento evita que el access token llegue al servidor en la siguiente navegación.
-  res.redirect(303, `${env.APP_BASE_URL}/#access_token=${encodeURIComponent(tokenResponse.access_token)}`);
-}));
+});
 
 authRouter.post('/dev-token', asyncHandler(async (req, res) => {
   if (env.AUTH_MODE !== 'stub' || env.NODE_ENV === 'production') throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Ruta no disponible.');
-  const parsed = z.object({ institutional_id:z.string().min(3).max(30) }).safeParse(req.body);
+  const parsed = z.object({ institutional_id: z.string().min(3).max(30) }).safeParse(req.body);
   if (!parsed.success) throw new AppError(400, 'INVALID_REQUEST', 'Debe indicar institutional_id.');
-  res.json({ success:true, data:await createDevToken(parsed.data.institutional_id) });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ success: true, data: await createDevToken(parsed.data.institutional_id) });
 }));
 
 authRouter.get('/me', requireAuth, asyncHandler(async (req, res) => {
-  res.json({ success:true, data:{
-    institutional_id:req.user.institutional_id, full_name:req.user.full_name,
-    user_type:req.user.user_type, roles:req.user.roles
+  res.json({ success: true, data: {
+    institutional_id: req.user.institutional_id,
+    full_name: req.user.full_name,
+    user_type: req.user.user_type,
+    roles: req.user.roles,
+    local_account_linked: Boolean(req.user.user_id)
   }});
 }));
 
 authRouter.post('/logout', requireAuth, asyncHandler(async (req, res) => {
   await revokeCurrentToken(req);
-  res.status(200).json({ success:true, data:{ revoked:true, message:'Sesión revocada en el Almacén de Sesiones compartido.' } });
+  if (env.AUTH_MODE === 'oidc') res.clearCookie(SESSION_COOKIE, sessionCookieOptions());
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({ success: true, data: { revoked: true, message: 'Sesión revocada en el Almacén de Sesiones compartido.' } });
 }));
