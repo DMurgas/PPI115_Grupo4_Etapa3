@@ -7,7 +7,7 @@ export async function searchCatalog({ q = '', page = 1, limit = 20 }) {
   const where = q ? `m.status = 'ACTIVE' AND (m.title LIKE ? OR m.material_code LIKE ? OR m.isbn LIKE ? OR m.subject_area LIKE ? OR EXISTS (SELECT 1 FROM material_authors ma JOIN authors a ON a.author_id=ma.author_id WHERE ma.material_id=m.material_id AND a.author_name LIKE ?))` : `m.status = 'ACTIVE'`;
   const params = q ? [term,term,term,term,term] : [];
   const rows = await query(
-    `SELECT m.material_id, m.material_code, m.isbn, m.title, m.edition, m.publication_year,
+    `SELECT m.material_id, m.material_code, m.isbn, m.title, m.description, m.edition, m.publication_year,
             m.subject_area, m.material_type, p.publisher_name,
             (SELECT COUNT(*) FROM copies c WHERE c.material_id=m.material_id AND c.copy_status='AVAILABLE') AS available_copies,
             (SELECT COUNT(*) FROM copies c WHERE c.material_id=m.material_id AND c.copy_status <> 'WITHDRAWN') AS total_copies,
@@ -24,7 +24,7 @@ export async function searchCatalog({ q = '', page = 1, limit = 20 }) {
 
 export async function getCatalogMaterial(id) {
   const rows = await query(
-    `SELECT m.material_id, m.material_code, m.isbn, m.title, m.edition, m.publication_year,
+    `SELECT m.material_id, m.material_code, m.isbn, m.title, m.description, m.edition, m.publication_year,
             m.subject_area, m.material_type, m.status, p.publisher_name,
             (SELECT COUNT(*) FROM copies c WHERE c.material_id=m.material_id AND c.copy_status='AVAILABLE') AS available_copies,
             (SELECT COUNT(*) FROM copies c WHERE c.material_id=m.material_id AND c.copy_status <> 'WITHDRAWN') AS total_copies,

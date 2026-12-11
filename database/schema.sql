@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS bibliographic_materials (
   material_code VARCHAR(30) NOT NULL,
   isbn VARCHAR(20) NULL,
   title VARCHAR(250) NOT NULL,
+  description TEXT NULL,
   edition VARCHAR(50) NULL,
   publication_year SMALLINT UNSIGNED NULL,
   subject_area VARCHAR(120) NULL,
