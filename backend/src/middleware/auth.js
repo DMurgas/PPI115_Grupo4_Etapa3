@@ -72,12 +72,16 @@ export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
     throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta vinculada no está activa en Biblioteca.');
   }
   if (!rows.length) {
-    if (!identity.institutionalId || !identity.fullName || !Array.isArray(identity.roles) || !identity.roles.length) {
+    const allowedRoles = new Set(['ESTUDIANTE', 'DOCENTE', 'BIBLIOTECARIO', 'DIRECTOR_BIBLIOTECA']);
+    const roles = [...new Set((Array.isArray(identity.roles) ? identity.roles : [])
+      .map(role => String(role).toUpperCase())
+      .filter(role => allowedRoles.has(role)))];
+    if (!identity.fullName || !roles.length) {
       throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta OIDC no presenta un perfil de Biblioteca autorizado.');
     }
     return {
       user_id: null,
-      institutional_id: identity.institutionalId,
+      institutional_id: identity.institutionalId || null,
       identity_issuer: issuer,
       identity_subject: subject,
       full_name: identity.fullName,
@@ -85,7 +89,7 @@ export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
       user_type: identity.userType,
       status: 'ACTIVE',
       card_code: null,
-      roles: identity.roles,
+      roles,
       localAccountLinked: false
     };
   }

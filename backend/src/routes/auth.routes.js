@@ -80,8 +80,8 @@ authRouter.get('/callback', async (req, res) => {
       nonce: stateData.nonce
     });
 
-    // No se enlazan cuentas por correo, carnet o roles del IdP: el par issuer + sub
-    // debe estar asociado previamente a una cuenta local activa.
+    // Las cuentas externas pueden entrar por su rol Campus sin crear filas locales.
+    // Solo se usa una cuenta local si ya existe un vínculo exacto issuer + sub.
     await resolveOidcLocalUser(identity.issuer, identity.subject, identity);
 
     const sessionId = crypto.randomBytes(32).toString('base64url');

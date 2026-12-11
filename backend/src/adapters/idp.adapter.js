@@ -22,6 +22,28 @@ function formEncode(value) {
   return new URLSearchParams([['value', value]]).toString().slice('value='.length);
 }
 
+function authorizedCampusRoles(profile) {
+  const rawRoles = [
+    ...(Array.isArray(profile.roles) ? profile.roles : []),
+    profile.rol,
+    profile.role
+  ];
+  return [...new Set(rawRoles
+    .filter(role => typeof role === 'string')
+    .map(role => CAMPUS_ROLE_MAP.get(role.trim().toUpperCase()))
+    .filter(Boolean))];
+}
+
+function primaryLibraryUserType(roles) {
+  const priorities = [
+    ['DIRECTOR_BIBLIOTECA', 'DIRECTOR'],
+    ['BIBLIOTECARIO', 'BIBLIOTECARIO'],
+    ['DOCENTE', 'DOCENTE'],
+    ['ESTUDIANTE', 'ESTUDIANTE']
+  ];
+  return priorities.find(([role]) => roles.includes(role))?.[1] || null;
+}
+
 export async function createOidcAuthorizationUrl() {
   const required = [env.IDP_AUTHORIZATION_URL, env.IDP_CLIENT_ID, env.IDP_REDIRECT_URI];
   if (required.some(v => !v)) throw new AppError(503, 'IDENTITY_PROVIDER_NOT_CONFIGURED', 'Faltan endpoints o credenciales OIDC del Grupo 1/3.');
@@ -104,20 +126,11 @@ export async function exchangeOidcCode({ code, verifier, nonce }) {
   if (profile.sub !== idClaims.sub) {
     throw new AppError(401, 'IDENTITY_PROFILE_MISMATCH', 'El perfil de Campus no corresponde al sujeto autenticado.');
   }
-  const institutionalId = String(profile.institutional_id || profile.preferred_username || profile.username || profile.codigo || '').trim();
-  const rawRoles = Array.isArray(profile.roles) ? profile.roles : [];
-  const roles = [...new Set(rawRoles.map(role => CAMPUS_ROLE_MAP.get(String(role))).filter(Boolean))];
-  if (!institutionalId || !roles.length) {
-    throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta de Campus no contiene un identificador institucional y un rol de Biblioteca autorizado.');
-  }
-  const userTypes = [...new Set(roles.map(role => ({
-    ESTUDIANTE: 'ESTUDIANTE',
-    DOCENTE: 'DOCENTE',
-    BIBLIOTECARIO: 'BIBLIOTECARIO',
-    DIRECTOR_BIBLIOTECA: 'DIRECTOR'
-  })[role]))];
-  if (userTypes.length !== 1) {
-    throw new AppError(403, 'IDENTITY_ROLE_AMBIGUOUS', 'La cuenta de Campus tiene roles incompatibles para el perfil de Biblioteca.');
+  const institutionalId = String(profile.institutional_id || profile.preferred_username || profile.username || profile.codigo || '').trim() || null;
+  const roles = authorizedCampusRoles(profile);
+  const userType = primaryLibraryUserType(roles);
+  if (!roles.length || !userType) {
+    throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta de Campus no tiene un rol autorizado para Biblioteca.');
   }
 
   const now = Math.floor(Date.now() / 1000);
@@ -130,9 +143,9 @@ export async function exchangeOidcCode({ code, verifier, nonce }) {
     subject: String(idClaims.sub),
     expiresAt,
     institutionalId,
-    fullName: String(profile.name || profile.full_name || profile.given_name || institutionalId).slice(0, 150),
+    fullName: String(profile.name || profile.full_name || profile.given_name || institutionalId || 'Usuario de Campus').slice(0, 150),
     email: profile.email ? String(profile.email).slice(0, 190) : null,
-    userType: userTypes[0],
+    userType,
     roles
   };
 }
