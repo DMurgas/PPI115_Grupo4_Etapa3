@@ -24,7 +24,7 @@ La CA vence el 2026-12-23 a las 05:13 UTC. Solicitar una CA vigente para las pru
 ## Flujo implementado
 
 1. `/api/v1/auth/status` publica el origen canónico. El botón **Iniciar sesión con Campus** solo se habilita en ese origen y cuando `AUTH_MODE=oidc`; si se abre otro host, la UI indica la URL registrada para evitar un callback/cookie ligado al origen equivocado.
-2. Biblioteca genera `state`, `nonce` y PKCE S256, guarda la transacción de un solo uso en Redis y liga el `state` a una cookie `HttpOnly`, `Secure` y `SameSite=Lax`.
+2. Biblioteca genera `state`, `nonce` y PKCE S256, guarda la transacción de un solo uso en Redis y liga el `state` a una cookie `HttpOnly`, `Secure` y `SameSite=Lax`. Envía `prompt=login` porque Campus mantiene su propia sesión SSO después del logout local; así cada nuevo inicio muestra el formulario de credenciales en lugar de reutilizar silenciosamente la cuenta anterior.
 3. El callback intercambia el código por HTTPS con `client_secret_basic` y el mismo `code_verifier`; no envía el secreto en el cuerpo.
 4. Valida firma RS256, issuer, audiencia `grupo-04-app`, vigencia y nonce del ID token. Consulta UserInfo con el access token y exige que `sub` coincida con el ID token.
 5. Crea una sesión opaca en Redis y una cookie propia `HttpOnly`, `Secure`, `SameSite=Lax`. Ningún token OIDC se devuelve al navegador, al almacenamiento web ni a la URL. La cookie se regenera al autenticar y expira a más tardar con los tokens/la política local.

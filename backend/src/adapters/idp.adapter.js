@@ -57,6 +57,9 @@ export async function createOidcAuthorizationUrl() {
   url.searchParams.set('redirect_uri', env.IDP_REDIRECT_URI);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', env.IDP_SCOPES);
+  // Campus keeps its own browser SSO cookie after Biblioteca logs out. This
+  // requests the credential screen instead of silently reusing that session.
+  url.searchParams.set('prompt', 'login');
   url.searchParams.set('state', state);
   url.searchParams.set('nonce', nonce);
   url.searchParams.set('code_challenge', challenge);
