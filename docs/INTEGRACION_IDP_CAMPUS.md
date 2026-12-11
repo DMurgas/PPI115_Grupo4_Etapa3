@@ -1,7 +1,7 @@
 # Inicio de sesión institucional con Campus
 
 **Actualizado:** 2026-12-11
-**Estado:** modo OIDC activo en los tres nodos; metadata/JWKS y CA comprobados desde el nodo. Se ajustó la lectura de roles al UserInfo del IdP entregado por Grupo 1/3. Falta completar el login E2E desde el navegador. No se crean cuentas locales al iniciar sesión.
+**Estado:** modo OIDC activo en los tres nodos; metadata/JWKS y CA comprobados desde el nodo. Grupo 1/3 confirmó que UserInfo ya incluye `institutional_id`; Biblioteca lo consume como dato opcional, sin usarlo para vincular cuentas ni autorizar roles. Falta confirmar el valor con una sesión real de Biblioteca. No se crean cuentas locales al iniciar sesión.
 
 ## Contrato confirmado por Grupo 1/3
 
@@ -24,11 +24,11 @@ La CA vence el 2026-12-23 a las 05:13 UTC. Solicitar una CA vigente para las pru
 ## Flujo implementado
 
 1. `/api/v1/auth/status` publica el origen canónico. El botón **Iniciar sesión con Campus** solo se habilita en ese origen y cuando `AUTH_MODE=oidc`; si se abre otro host, la UI indica la URL registrada para evitar un callback/cookie ligado al origen equivocado.
-2. Biblioteca genera `state`, `nonce` y PKCE S256, guarda la transacción de un solo uso en Redis y liga el `state` a una cookie `HttpOnly`, `Secure` y `SameSite=Lax`. Envía `prompt=login` porque Campus mantiene su propia sesión SSO después del logout local; así cada nuevo inicio muestra el formulario de credenciales en lugar de reutilizar silenciosamente la cuenta anterior.
+2. Biblioteca genera `state`, `nonce` y PKCE S256, guarda la transacción de un solo uso en Redis y liga el `state` a una cookie `HttpOnly`, `Secure` y `SameSite=Lax`. Solicita siempre `openid profile` y conserva `email` y cualquier otro scope configurado. Envía `prompt=login` porque Campus mantiene su propia sesión SSO después del logout local; así cada nuevo inicio muestra el formulario de credenciales en lugar de reutilizar silenciosamente la cuenta anterior.
 3. El callback intercambia el código por HTTPS con `client_secret_basic` y el mismo `code_verifier`; no envía el secreto en el cuerpo.
 4. Valida firma RS256, issuer, audiencia `grupo-04-app`, vigencia y nonce del ID token. Consulta UserInfo con el access token y exige que `sub` coincida con el ID token.
 5. Crea una sesión opaca en Redis y una cookie propia `HttpOnly`, `Secure`, `SameSite=Lax`. Ningún token OIDC se devuelve al navegador, al almacenamiento web ni a la URL. La cookie se regenera al autenticar y expira a más tardar con los tokens/la política local.
-6. En cada solicitud, Biblioteca busca primero una cuenta enlazada por el par exacto `(identity_issuer, identity_subject)` y usa sus roles locales. Si no existe vínculo local, conserva en la sesión únicamente los datos mínimos de UserInfo y mapea los roles aprobados (`ESTUDIANTE`, `DOCENTE`, `BIBLIOTECARIO`/`G04_BIBLIOTECARIO` y `DIRECTOR_BIBLIOTECA`/`G04_DIRECTOR_BIBLIOTECA`), tanto desde `roles` como desde `rol`/`role` si el proveedor solo entrega el rol principal. El ZIP del IdP confirma que UserInfo incluye `sub`, `name`, `email`, `rol` y `roles`, pero no `institutional_id` ni `codigo`; la sesión de una cuenta no vinculada puede iniciar y consultar el catálogo con `institutional_id` nulo. Las operaciones que requieren carné/perfil local siguen bloqueadas hasta tener ese dato y un registro local. No crea filas de usuario ni infiere roles por correo/carnet. Las escrituras requieren `Origin` igual al origen canónico para protección CSRF.
+6. UserInfo se consulta con el access token Bearer usando el endpoint configurado desde el discovery y la CA confiable del backend. Se exige que `userinfo.sub` coincida exactamente con el `sub` del ID token verificado. La cuenta local solo se busca por `(identity_issuer, identity_subject)`; `institutional_id` es opcional y no se usa como vínculo ni permiso. Si viene ausente o vacío, queda `null`: no se inventa ni se sustituye por `card_code`, y no se agrega `card_code` a la sesión. El mapeo y los permisos de roles aprobados no se modificaron. No se crean filas de usuario ni se infieren roles por correo/carnet. Las escrituras requieren `Origin` igual al origen canónico para protección CSRF.
 7. Logout elimina la sesión compartida de Redis y borra la cookie. El balanceador puede enviar solicitudes a cualquiera de los tres nodos.
 
 El callback tiene el access log desactivado en `nginx-campus.conf` porque el código y el estado llegan en la query. El proxy conserva la ruta al backend.
@@ -38,7 +38,7 @@ El callback tiene el access log desactivado en `nginx-campus.conf` porque el có
 - La CA pública se versiona en `infrastructure/certs/campus-ca.crt` y se monta de solo lectura en los nodos.
 - `NODE_EXTRA_CA_CERTS=/run/campus-ca/campus-ca.crt` se configura mediante el entorno que interpola Compose, antes de arrancar Node. La CA pública se monta por separado de `./certs` para evitar sobreponer el volumen de solo lectura. No desactivar la validación TLS.
 - `IDP_CLIENT_SECRET` se mantiene solo en `.env.runtime`, ignorado por Git, y se inyecta a los nodos por `env_file`. No usar `docker compose config` sin redirigir/proteger la salida: puede expandir secretos.
-- La lista de cuentas/personas del paquete del Grupo 1 no se copia al repositorio. No se vinculan cuentas por correo ni se copian usuarios del IdP a Biblioteca. Para habilitar reservas y préstamos con cuentas reales, Grupo 1/3 debe exponer el identificador institucional del titular en UserInfo (por ejemplo `institutional_id` o `codigo`) o confirmar cómo vincular con seguridad `issuer + sub` a un perfil bibliográfico local existente.
+- La lista de cuentas/personas del paquete del Grupo 1 no se copia al repositorio. No se vinculan cuentas por correo ni por `institutional_id`, y no se copian usuarios del IdP a Biblioteca. UserInfo ya expone `institutional_id`; se usará como dato de perfil para las operaciones que lo necesiten, manteniendo el vínculo por `issuer + sub`. El carné (`card_code`) procede del perfil local/flujo de carné y no se toma de `institutional_id`.
 
 ## Preparación local aplicada
 

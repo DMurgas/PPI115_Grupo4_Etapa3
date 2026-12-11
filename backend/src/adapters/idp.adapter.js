@@ -3,6 +3,8 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { env } from '../config/env.js';
 import { redis, redisKey } from '../config/redis.js';
 import { AppError } from '../utils/errors.js';
+import { readCampusUserInfo } from '../utils/oidc-userinfo.js';
+import { requiredOidcScopes } from '../utils/oidc-scopes.js';
 
 const b64url = value => Buffer.from(value).toString('base64url');
 const CAMPUS_ROLE_MAP = new Map([
@@ -58,7 +60,7 @@ export async function createOidcAuthorizationUrl() {
   url.searchParams.set('client_id', env.IDP_CLIENT_ID);
   url.searchParams.set('redirect_uri', env.IDP_REDIRECT_URI);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', env.IDP_SCOPES);
+  url.searchParams.set('scope', requiredOidcScopes(env.IDP_SCOPES).join(' '));
   // Campus keeps its own browser SSO cookie after Biblioteca logs out. This
   // requests the credential screen instead of silently reusing that session.
   url.searchParams.set('prompt', 'login');
@@ -127,11 +129,8 @@ export async function exchangeOidcCode({ code, verifier, nonce }) {
     throw new AppError(401, 'TOKEN_INVALID', 'El ID token no pasó las validaciones de firma, issuer, audiencia, vigencia o nonce.');
   }
 
-  const profile = await fetchOidcUserInfo(tokenResponse.access_token);
-  if (profile.sub !== idClaims.sub) {
-    throw new AppError(401, 'IDENTITY_PROFILE_MISMATCH', 'El perfil de Campus no corresponde al sujeto autenticado.');
-  }
-  const institutionalId = String(profile.institutional_id || profile.preferred_username || profile.username || profile.codigo || '').trim() || null;
+  const userInfo = await fetchOidcUserInfo(tokenResponse.access_token);
+  const { profile, institutionalId } = readCampusUserInfo(userInfo, idClaims.sub);
   const roles = authorizedCampusRoles(profile);
   const userType = primaryLibraryUserType(roles);
   if (!roles.length || !userType) {
@@ -148,7 +147,7 @@ export async function exchangeOidcCode({ code, verifier, nonce }) {
     subject: String(idClaims.sub),
     expiresAt,
     institutionalId,
-    fullName: String(profile.name || profile.full_name || profile.given_name || institutionalId || 'Usuario de Campus').slice(0, 150),
+    fullName: String(profile.name || profile.full_name || profile.given_name || 'Usuario de Campus').slice(0, 150),
     email: profile.email ? String(profile.email).slice(0, 190) : null,
     userType,
     roles
@@ -164,8 +163,7 @@ export async function consumeOidcState(state) {
 }
 
 
-// INT-05: UserInfo OIDC estándar, solo cuando los responsables del IdP confirmen
-// y configuren el endpoint real. En modo claims no se inventa una ruta institucional.
+// INT-05: consulta UserInfo configurado desde el discovery del IdP con el access token.
 export async function fetchOidcUserInfo(accessToken) {
   if (!env.IDP_USERINFO_URL) throw new AppError(503, 'IDENTITY_PROFILE_NOT_CONFIGURED', 'El endpoint de perfil INT-05 no ha sido entregado por el IdP.');
   let response;
