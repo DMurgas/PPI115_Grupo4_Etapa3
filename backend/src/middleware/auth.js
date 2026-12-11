@@ -1,7 +1,7 @@
 import { jwtVerify } from 'jose';
 import { env } from '../config/env.js';
 import { redis, redisKey } from '../config/redis.js';
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
 import { readCookie } from '../utils/oidc-state.js';
 
@@ -63,7 +63,7 @@ async function resolveLocalUser(claims) {
 }
 
 export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
-  const rows = await query(
+  let rows = await query(
     `SELECT user_id, institutional_id, identity_issuer, identity_subject, full_name, email, user_type, status, card_code
        FROM users WHERE identity_issuer = ? AND identity_subject = ? LIMIT 1`,
     [issuer, subject]
@@ -79,9 +79,58 @@ export async function resolveOidcLocalUser(issuer, subject, identity = {}) {
     if (!identity.fullName || !roles.length) {
       throw new AppError(403, 'IDENTITY_NOT_AUTHORIZED', 'La cuenta OIDC no presenta un perfil de Biblioteca autorizado.');
     }
+
+    // Campus identities become local domain profiles only through the verified
+    // issuer + subject pair. institutional_id is stored as profile data and is
+    // never used to find or attach an existing account. If Campus omits it, keep
+    // the session authenticated but unlinked so domain operations remain blocked.
+    const institutionalId = typeof identity.institutionalId === 'string'
+      ? identity.institutionalId.trim()
+      : '';
+    const userTypeByRole = [
+      ['DIRECTOR_BIBLIOTECA', 'DIRECTOR'],
+      ['BIBLIOTECARIO', 'BIBLIOTECARIO'],
+      ['DOCENTE', 'DOCENTE'],
+      ['ESTUDIANTE', 'ESTUDIANTE']
+    ];
+    const userType = userTypeByRole.find(([role]) => roles.includes(role))?.[1];
+    if (institutionalId && institutionalId.length <= 30 && userType) {
+      const existingInstitutionalId = await query(
+        'SELECT user_id FROM users WHERE institutional_id = ? LIMIT 1',
+        [institutionalId]
+      );
+      if (!existingInstitutionalId.length) {
+        await withTransaction(async conn => {
+          const [inserted] = await conn.execute(
+            `INSERT INTO users (institutional_id, identity_issuer, identity_subject, full_name, email, user_type, status)
+             VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE')`,
+            [institutionalId, issuer, subject, String(identity.fullName).slice(0, 150), identity.email || null, userType]
+          );
+          for (const roleCode of roles) {
+            const [roleRows] = await conn.execute('SELECT role_id FROM roles WHERE role_code = ? LIMIT 1', [roleCode]);
+            if (roleRows.length) {
+              await conn.execute('INSERT IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)', [inserted.insertId, roleRows[0].role_id]);
+            }
+          }
+        });
+        rows = await query(
+          `SELECT user_id, institutional_id, identity_issuer, identity_subject, full_name, email, user_type, status, card_code
+             FROM users WHERE identity_issuer = ? AND identity_subject = ? LIMIT 1`,
+          [issuer, subject]
+        );
+      }
+    }
+
+    if (rows.length) {
+      const roleRows = await query(
+        `SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id WHERE ur.user_id = ?`,
+        [rows[0].user_id]
+      );
+      return { ...rows[0], roles: roleRows.map(row => row.role_code), localAccountLinked: true };
+    }
     return {
       user_id: null,
-      institutional_id: identity.institutionalId || null,
+      institutional_id: institutionalId || null,
       identity_issuer: issuer,
       identity_subject: subject,
       full_name: identity.fullName,
