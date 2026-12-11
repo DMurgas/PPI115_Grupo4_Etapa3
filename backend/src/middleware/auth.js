@@ -266,6 +266,15 @@ export function requireLibrarianOperator(req, res, next) {
   next();
 }
 
+export function requireDirectorViewer(req, res, next) {
+  const localRoles = req.user?.roles || [];
+  const campusRoles = req.user?.campusRoles || [];
+  if (!localRoles.includes('DIRECTOR_BIBLIOTECA') && !campusRoles.includes('DIRECTOR_BIBLIOTECA')) {
+    return next(new AppError(403, 'INSUFFICIENT_ROLE', 'Esta consulta está reservada a la Dirección de Biblioteca.'));
+  }
+  next();
+}
+
 export function requireLocalAccount(req, res, next) {
   if (!req.user?.user_id) {
     return next(new AppError(403, 'LOCAL_ACCOUNT_REQUIRED', 'La cuenta Campus inició sesión, pero aún necesita un registro local de Biblioteca para esta operación.'));

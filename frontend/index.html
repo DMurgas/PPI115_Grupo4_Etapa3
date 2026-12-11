@@ -53,6 +53,7 @@
           <button class="tab active" data-view="catalog-view">Catálogo</button>
           <button class="tab" data-view="reservations-view">Mis reservas</button>
           <button class="tab staff-tab hidden" data-view="staff-view">Operación bibliotecaria</button>
+          <button class="tab director-tab hidden" data-view="director-view">Dirección</button>
         </nav>
         <section id="catalog-view" class="view-panel">
           <form id="search-form" class="searchbar"><span class="search-icon">⌕</span><input id="search-query" maxlength="120" placeholder="Ej. Sistemas Distribuidos, Redes, autor..." autocomplete="off"><button class="button button-primary" type="submit">Buscar</button></form>
@@ -70,6 +71,25 @@
             <article class="form-card"><span class="eyebrow">CU-03 · Préstamo</span><h2>Registrar préstamo</h2><form id="loan-form"><label>Identificador del usuario</label><input name="institutional_id" placeholder="EST-001" required><label>Código del ejemplar</label><input name="copy_code" placeholder="COP-001" required><label>Modalidad</label><select name="loan_type"><option value="INTERNAL">Interno / sala</option><option value="EXTERNAL">Externo</option></select><label>Fecha y hora de vencimiento</label><input name="due_at" type="datetime-local" required><p class="muted tiny">La fecha límite debe ser definida por el personal bibliotecario conforme a la política aprobada.</p><button class="button button-primary" type="submit">Registrar préstamo</button><p class="form-message" id="loan-message"></p></form></article>
             <article class="form-card"><span class="eyebrow">CU-04 · Devolución</span><h2>Registrar devolución</h2><form id="return-form"><label>Código del préstamo</label><input name="loan_code" placeholder="LOAN-..." required><label>Observaciones del estado</label><textarea name="condition_notes" maxlength="500" rows="3" placeholder="Opcional"></textarea><button class="button button-primary" type="submit">Registrar devolución</button><p class="form-message" id="return-message"></p></form></article>
           </div>
+        </section>
+        <section id="director-view" class="view-panel hidden">
+          <div class="section-heading"><div><span class="eyebrow">Consulta de gestión</span><h2>Panel de Dirección</h2><p class="muted">Información de Biblioteca en modo de solo lectura.</p></div><button id="director-refresh" class="button button-outline" type="button">Actualizar</button></div>
+          <div id="director-summary-cards" class="director-metrics hidden"></div>
+          <nav class="director-nav" aria-label="Consultas de Dirección">
+            <button type="button" class="director-nav-button active" data-director-section="resumen">Resumen</button>
+            <button type="button" class="director-nav-button" data-director-section="usuarios">Usuarios</button>
+            <button type="button" class="director-nav-button" data-director-section="prestamos">Préstamos</button>
+            <button type="button" class="director-nav-button" data-director-section="reservas">Reservas</button>
+            <button type="button" class="director-nav-button" data-director-section="inventario">Inventario</button>
+            <button type="button" class="director-nav-button" data-director-section="devoluciones">Devoluciones</button>
+            <button type="button" class="director-nav-button" data-director-section="multas">Multas</button>
+          </nav>
+          <div id="director-filters" class="director-filters hidden">
+            <input id="director-search" type="search" maxlength="120" placeholder="Buscar por nombre, identificador o título">
+            <select id="director-status" aria-label="Filtrar por estado" class="hidden"></select>
+            <button id="director-search-button" class="button button-outline" type="button">Aplicar filtro</button>
+          </div>
+          <div id="director-content" class="director-content"><div class="empty-state">Cargando información de Biblioteca…</div></div>
         </section>
       </section>
     </main>

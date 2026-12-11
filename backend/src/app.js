@@ -13,6 +13,7 @@ import { catalogRouter } from './routes/catalog.routes.js';
 import { reservationRouter } from './routes/reservation.routes.js';
 import { staffRouter } from './routes/staff.routes.js';
 import { integrationRouter } from './routes/integration.routes.js';
+import { directorRouter } from './routes/director.routes.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -42,6 +43,7 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/catalogo', catalogRouter);
 app.use('/api/v1/reservas', reservationRouter);
 app.use('/api/v1/bibliotecario', staffRouter);
+app.use('/api/v1/direccion', directorRouter);
 app.use('/api/v1', integrationRouter);
 
 app.use((req,res,next) => next(new AppError(404, 'RESOURCE_NOT_FOUND', 'La ruta solicitada no existe.')));
