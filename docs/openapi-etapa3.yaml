@@ -30,9 +30,19 @@ paths:
         '503': { description: Configuración o IdP no disponible }
   /auth/status:
     get:
-      summary: Indica si la autenticación institucional está habilitada
+      summary: Indica el modo de autenticación y el origen canónico para OIDC
       responses:
-        '200': { description: Estado OIDC, sin exponer secretos }
+        '200':
+          description: Estado OIDC, origen canónico, sin exponer secretos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [institutional_login_enabled, lab_login_enabled, canonical_origin]
+                properties:
+                  institutional_login_enabled: { type: boolean }
+                  lab_login_enabled: { type: boolean }
+                  canonical_origin: { type: string, format: uri }
   /auth/callback:
     get:
       summary: Callback OIDC

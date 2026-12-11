@@ -27,7 +27,8 @@ authRouter.get('/status', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     institutional_login_enabled: env.AUTH_MODE === 'oidc',
-    lab_login_enabled: env.AUTH_MODE === 'stub' && env.NODE_ENV !== 'production'
+    lab_login_enabled: env.AUTH_MODE === 'stub' && env.NODE_ENV !== 'production',
+    canonical_origin: new URL(env.APP_BASE_URL).origin
   });
 });
 

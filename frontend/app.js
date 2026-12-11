@@ -39,7 +39,7 @@ $('#return-form').addEventListener('submit',async e=>{e.preventDefault();const v
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 const authErrorMessages={
-  OIDC_STATE_INVALID:'No se pudo validar el inicio de sesión. Inténtalo de nuevo.',
+  OIDC_STATE_INVALID:'La solicitud de inicio expiró o ya se usó. Presiona de nuevo «Iniciar sesión con Campus» para comenzar otra.',
   IDENTITY_PROVIDER_REJECTED:'Campus rechazó el inicio de sesión.',
   IDENTITY_PROVIDER_NOT_CONFIGURED:'El inicio institucional no está configurado.',
   IDENTITY_PROVIDER_UNAVAILABLE:'No fue posible completar la conexión segura con Campus.',
@@ -59,13 +59,23 @@ async function initializeLogin(){
   try{
     const response=await fetch(`${API}/auth/status`,{credentials:'same-origin',cache:'no-store'});
     const status=await response.json();
-    oidcButton.disabled=!response.ok||status.institutional_login_enabled!==true;
+    const institutionalEnabled=response.ok&&status.institutional_login_enabled===true;
+    const canonicalOrigin=status.canonical_origin;
+    const canonicalHost=!canonicalOrigin||location.origin===canonicalOrigin;
+    oidcButton.disabled=!institutionalEnabled||!canonicalHost;
     const labEnabled=response.ok&&status.lab_login_enabled===true;
     $('#demo-user').disabled=!labEnabled;
     $('#demo-user').hidden=!labEnabled;
     $('#demo-user-label').hidden=!labEnabled;
     $('#demo-login').hidden=!labEnabled;
     $('#lab-warning').hidden=!labEnabled;
+    if(institutionalEnabled&&!canonicalHost){
+      showMessage('#login-message',`Para usar Campus, abre Biblioteca en ${canonicalOrigin}.`);
+    }else if(!institutionalEnabled){
+      const target=canonicalOrigin||'https://10.77.4.10:8081';
+      const modeMessage=labEnabled?'Este servidor solo ofrece el acceso de laboratorio.':'El inicio institucional no está habilitado en este servidor.';
+      showMessage('#login-message',`${modeMessage} Para ingresar con Campus, abre ${target}.`);
+    }
   }catch{
     oidcButton.disabled=true;
     $('#demo-user').disabled=true;
@@ -73,6 +83,7 @@ async function initializeLogin(){
     $('#demo-user-label').hidden=true;
     $('#demo-login').hidden=true;
     $('#lab-warning').hidden=true;
+    showMessage('#login-message','No se pudo consultar el estado de acceso. Recarga la página para volver a intentarlo.');
   }
 
   const params=new URLSearchParams(location.search);

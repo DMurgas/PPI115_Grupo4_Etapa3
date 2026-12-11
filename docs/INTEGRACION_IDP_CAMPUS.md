@@ -23,7 +23,7 @@ La CA vence el 2026-12-23 a las 05:13 UTC. Solicitar una CA vigente para las pru
 
 ## Flujo implementado
 
-1. El botón **Iniciar sesión con Campus** solicita `/api/v1/auth/login`; se habilita cuando `AUTH_MODE=oidc`.
+1. `/api/v1/auth/status` publica el origen canónico. El botón **Iniciar sesión con Campus** solo se habilita en ese origen y cuando `AUTH_MODE=oidc`; si se abre otro host, la UI indica la URL registrada para evitar un callback/cookie ligado al origen equivocado.
 2. Biblioteca genera `state`, `nonce` y PKCE S256, guarda la transacción de un solo uso en Redis y liga el `state` a una cookie `HttpOnly`, `Secure` y `SameSite=Lax`.
 3. El callback intercambia el código por HTTPS con `client_secret_basic` y el mismo `code_verifier`; no envía el secreto en el cuerpo.
 4. Valida firma RS256, issuer, audiencia `grupo-04-app`, vigencia y nonce del ID token. Consulta UserInfo con el access token y exige que `sub` coincida con el ID token.
@@ -46,7 +46,7 @@ El callback tiene el access log desactivado en `nginx-campus.conf` porque el có
 
 Validación operativa pendiente:
 
-1. Probar desde la VPN con una cuenta habilitada en Campus: inicio, retorno al callback, `/auth/me`, rol y logout. Después probar callback sin/reusado `state`, sesión expirada, rol no autorizado (403) y continuidad entre nodos. Guardar evidencia sin códigos, tokens, cookies, contraseñas ni secretos.
+1. Abrir únicamente `https://10.77.4.10:8081/`, que coincide con el callback del IdP. El host `biblioteca.campus.dpdns.org:8443` observado en la captura es otra instancia que ofrece modo laboratorio y no está configurada para este cliente OIDC. Probar desde la VPN con una cuenta habilitada en Campus: inicio, retorno al callback, `/auth/me`, rol y logout. Después probar callback sin/reusado `state`, sesión expirada, rol no autorizado (403) y continuidad entre nodos. Guardar evidencia sin códigos, tokens, cookies, contraseñas ni secretos.
 2. El login OIDC no crea usuarios ni relaciones bibliográficas locales. Para reservas/préstamos, cada identidad debe corresponder a un perfil bibliográfico local activo con su identificador institucional y datos de carné; hasta que exista esa relación, las rutas transaccionales responden `LOCAL_ACCOUNT_REQUIRED`. El inicio de sesión y el catálogo sí funcionan directamente con las cuentas y roles del IdP.
 
 Ejemplo SQL para vincular una cuenta **solo después de confirmar los valores fuera del repositorio**:
@@ -65,5 +65,5 @@ Verificar que cambió exactamente una fila. Para retirar un vínculo, establecer
 
 - El certificado que usa el listener HTTPS de Biblioteca debe ser confiable para el navegador de quien prueba y contener `10.77.4.10` en el SAN. La captura de entrada anterior no demuestra confianza TLS ni OIDC.
 - La CA Campus entregada permite a Node validar el IdP solo mientras siga vigente. Los contenedores deben recrearse para cargar `NODE_EXTRA_CA_CERTS`.
-- La migración se aplicó a la base local; OIDC está habilitado y el modo `stub`/botón de laboratorio están deshabilitados en el despliegue operativo. La reconstrucción y el endpoint de estado se deben confirmar en esta actualización. No se ha completado un login E2E en navegador.
+- La migración se aplicó a la base local; en `nginx-campus` OIDC está habilitado, el modo `stub` está deshabilitado y la UI retira el botón de laboratorio. El host alterno `biblioteca.campus.dpdns.org:8443` no corresponde a este despliegue y puede seguir en modo laboratorio. La reconstrucción y el endpoint de estado se confirman en la validación local. No se ha completado un login E2E en navegador.
 - Los roles y operaciones del piloto deben confirmarse con el coordinador. No elevar `DIRECTOR` a bibliotecario por jerarquía presumida.
