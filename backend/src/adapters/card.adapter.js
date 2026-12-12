@@ -1,7 +1,21 @@
 import { env } from '../config/env.js';
 import { externalRequest } from './http-client.js';
 import { AppError } from '../utils/errors.js';
-import { isCompatibleCardResponse } from '../utils/card-contract.js';
+import { isCompatibleCardResponse, isCompatibleCardVerification } from '../utils/card-contract.js';
+
+function cardApiUrl(template, cardCode) {
+  const path = template.replace('{codigo}', encodeURIComponent(cardCode));
+  return `${env.CARD_API_BASE_URL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+}
+
+function requireHttpCardApi() {
+  if (env.CARD_API_MODE !== 'http') {
+    throw new AppError(503, 'DEPENDENCY_NOT_CONFIGURED', 'La consulta real de carnés del Grupo 2 no está habilitada.');
+  }
+  if (!env.CARD_API_TOKEN) {
+    throw new AppError(503, 'DEPENDENCY_NOT_CONFIGURED', 'Falta la credencial vigente de servicio del Grupo 2.');
+  }
+}
 
 function stubFixture(cardCode) {
   let fixtures = {};
@@ -59,12 +73,11 @@ export async function getCardValidity(cardCode) {
       vigente: (stub.estado || 'EMITIDO') === 'EMITIDO' && Number(stub.daysRemaining ?? 30) >= 0
     };
   } else {
-    const path = env.CARD_API_PATH_TEMPLATE.replace('{codigo}', encodeURIComponent(cardCode));
-    if (!env.CARD_API_TOKEN) throw new AppError(503, 'DEPENDENCY_NOT_CONFIGURED', 'Falta la credencial de servicio emitida por el Grupo 2.');
+    requireHttpCardApi();
     try {
       data = await externalRequest({
         interfaceId: 'API de vigencia de carné Grupo 2 (integración adicional propuesta)', method: 'GET',
-        url: `${env.CARD_API_BASE_URL}${path}`, token: env.CARD_API_TOKEN,
+        url: cardApiUrl(env.CARD_API_PATH_TEMPLATE, cardCode), token: env.CARD_API_TOKEN,
         caPath: env.CARD_CA_CERT_PATH || ''
       });
     } catch (err) {
@@ -77,4 +90,24 @@ export async function getCardValidity(cardCode) {
   }
   const remaining = data.fecha_vencimiento === null ? null : daysUntil(data.fecha_vencimiento);
   return { ...data, daysRemaining: remaining, vigente: data.vigente && data.estado === 'EMITIDO' && remaining !== null && remaining >= 0 };
+}
+
+export async function verifyCardOwnership(cardCode) {
+  if (!cardCode) throw new AppError(400, 'INVALID_REQUEST', 'Debe indicar el código de carné.');
+  requireHttpCardApi();
+  let data;
+  try {
+    data = await externalRequest({
+      interfaceId: 'API de verificación de carné Grupo 2', method: 'GET',
+      url: cardApiUrl(env.CARD_API_VERIFY_PATH_TEMPLATE, cardCode), token: env.CARD_API_TOKEN,
+      caPath: env.CARD_CA_CERT_PATH || ''
+    });
+  } catch (err) {
+    if (err.detail?.upstream_status === 404) throw new AppError(422, 'CARD_NOT_FOUND', 'El Grupo 2 no encontró el código de carné indicado.');
+    throw err;
+  }
+  if (!isCompatibleCardVerification(data, cardCode)) {
+    throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'La API de verificación de carnés devolvió una respuesta incompleta o incompatible.');
+  }
+  return data;
 }

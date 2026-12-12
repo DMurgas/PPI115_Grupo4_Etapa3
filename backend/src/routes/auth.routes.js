@@ -126,7 +126,9 @@ authRouter.get('/me', requireAuth, asyncHandler(async (req, res) => {
     user_type: req.user.user_type,
     roles: req.user.roles,
     campus_roles: req.user.campusRoles || [],
-    local_account_linked: Boolean(req.user.user_id)
+    local_account_linked: Boolean(req.user.user_id),
+    card_code_associated: Boolean(req.user.card_code),
+    card_linking_available: env.CARD_API_MODE === 'http'
   }});
 }));
 
