@@ -22,6 +22,12 @@ export async function requestNotification({ recipient, subject, body, correlatio
       clave_idempotencia: correlationId
     }
   });
-  if (typeof data.accepted !== 'boolean') throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'Mensajería no devolvió el estado de aceptación.');
-  return { ...data, message_id: data.message_id || data.id_mensaje || null };
+  // externalRequest solo retorna respuestas HTTP 2xx; el contrato de Grupo 7
+  // define 201/200 como éxito y no exige `accepted` en el cuerpo.
+  const accepted = typeof data?.accepted === 'boolean' ? data.accepted : true;
+  return {
+    ...(data && typeof data === 'object' ? data : {}),
+    accepted,
+    message_id: data?.message_id || data?.id_mensaje || null
+  };
 }

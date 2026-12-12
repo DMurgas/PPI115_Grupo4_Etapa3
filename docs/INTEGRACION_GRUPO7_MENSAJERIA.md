@@ -12,8 +12,9 @@
 - Grupo 7 documenta `VR24001` o `vr24001@ues.edu.sv` como destinatario de prueba; su presencia se debe verificar en el entorno activo.
 
 ## Respuestas
-- HTTP 201: nuevo mensaje; ok=true, accepted=true, id_mensaje/message_id.
-- HTTP 200: reintento deduplicado; accepted=true, deduplicated=true y mismo identificador.
+- HTTP 201: nuevo mensaje aceptado.
+- HTTP 200: reintento deduplicado aceptado, sin duplicar.
+- Si el cuerpo incluye `accepted`, Biblioteca respeta ese valor; si no, una respuesta HTTP 2xx se considera aceptada según el contrato.
 - Errores documentados: 401 autenticación; 415 Content-Type; 422 campos/destinatario; 409 conflicto de idempotencia; 503 indisponibilidad.
 
 ## Compatibilidad con el código actual
