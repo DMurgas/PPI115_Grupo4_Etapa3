@@ -26,7 +26,7 @@ function retryable(err) {
   return !status || status >= 500 || ['ECONNABORTED','ETIMEDOUT','ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','EAI_AGAIN'].includes(err.code);
 }
 
-export async function externalRequest({ interfaceId, method, url, token, data, params, caPath, correlationId }) {
+export async function externalRequest({ interfaceId, method, url, token, apiKey, data, params, caPath, correlationId }) {
   if (!url) throw new AppError(503, 'DEPENDENCY_NOT_CONFIGURED', `${interfaceId} no tiene URL configurada.`);
   let client;
   try { client = clientFor(caPath); }
@@ -43,6 +43,7 @@ export async function externalRequest({ interfaceId, method, url, token, data, p
         method: upperMethod, url, data, params,
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(apiKey ? { 'X-API-Key': apiKey } : {}),
           ...(correlationId ? { 'Idempotency-Key': correlationId, 'X-Correlation-ID': correlationId } : {})
         }
       });

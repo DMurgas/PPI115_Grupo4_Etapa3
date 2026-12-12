@@ -58,7 +58,23 @@ function daysUntil(dateString) {
 }
 
 export async function getCardValidity(cardCode) {
-  if (!cardCode) throw new AppError(422, 'CARD_CODE_NOT_REGISTERED', 'El usuario no tiene un código de carné asociado.');
+  if (!cardCode) {
+    if (env.CARD_API_MODE === 'stub' && env.CARD_STUB_ALLOW_UNLINKED) {
+      const issued = new Date();
+      const expiry = new Date(issued);
+      expiry.setUTCDate(expiry.getUTCDate() + 30);
+      return {
+        codigo: null,
+        estado: 'EMITIDO',
+        fecha_emision: issued.toISOString().slice(0, 10),
+        fecha_vencimiento: expiry.toISOString().slice(0, 10),
+        vigente: true,
+        daysRemaining: 30,
+        simulated: true
+      };
+    }
+    throw new AppError(422, 'CARD_CODE_NOT_REGISTERED', 'El usuario no tiene un código de carné asociado.');
+  }
   let data;
   if (env.CARD_API_MODE === 'stub') {
     if (process.env.CARD_STUB_FAILURE === '1') throw new AppError(503, 'DEPENDENCY_UNAVAILABLE', 'Stub de vigencia de carné configurado para simular indisponibilidad.');

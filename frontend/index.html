@@ -56,10 +56,9 @@
           <button class="tab director-tab hidden" data-view="director-view">Dirección</button>
         </nav>
         <section id="catalog-view" class="view-panel">
-          <article id="card-link-card" class="form-card card-link-card hidden">
-            <span class="eyebrow">Verificación institucional</span><h2>Vincular carné para reservar</h2>
-            <p class="muted">Ingresa el código impreso en tu carné. Biblioteca comprobará con Campus que pertenece a tu identificador institucional antes de guardarlo.</p>
-            <form id="card-link-form"><label for="card-link-code">Código del carné</label><input id="card-link-code" name="card_code" maxlength="7" minlength="7" pattern="[A-Za-z]{2}[0-9]{5}" autocomplete="off" placeholder="Ej. ED26133" required><button class="button button-primary" type="submit">Verificar y vincular</button><p id="card-link-message" class="form-message" role="status"></p></form>
+          <article id="card-demo-notice" class="form-card card-link-card hidden" role="status">
+            <span class="eyebrow">Modo de demostración</span><h2>Reservas habilitadas para la defensa</h2>
+            <p class="muted">El acceso sigue usando Campus. Para esta defensa no se exige código de carné y se simulan localmente la vigencia y la solvencia. La reserva sí intentará enviar la notificación por Mensajería.</p>
           </article>
           <form id="search-form" class="searchbar"><span class="search-icon">⌕</span><input id="search-query" maxlength="120" placeholder="Ej. Sistemas Distribuidos, Redes, autor..." autocomplete="off"><button class="button button-primary" type="submit">Buscar</button></form>
           <div id="catalog-meta" class="muted results-meta"></div>
