@@ -32,7 +32,9 @@ async function createReservation({ borrower, creator, materialId, channel }) {
   });
   const notification = await notifyUser({
     userId: borrower.user_id, institutionalId: borrower.institutional_id,
-    recipient: borrower.email || borrower.institutional_id,
+    // Mensajería reconoce el identificador externo institucional; úsalo
+    // primero para que el destinatario coincida con el registro de Grupo 7.
+    recipient: borrower.institutional_id || borrower.email,
     reservationId: created.reservation_id,
     type: channel === 'ONLINE' ? 'RESERVATION_ONLINE' : 'RESERVATION_IN_PERSON',
     subject: 'Confirmación de reserva bibliográfica',

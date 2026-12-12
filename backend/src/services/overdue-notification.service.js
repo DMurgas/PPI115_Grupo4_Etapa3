@@ -11,7 +11,7 @@ export async function processOverdueNotifications({ limit = 500 } = {}) {
   let accepted=0, failed=0, skipped=0;
   for (const loan of overdue) {
     const result = await notifyUser({
-      userId:loan.user_id, institutionalId:loan.institutional_id, recipient:loan.email || loan.institutional_id,
+      userId:loan.user_id, institutionalId:loan.institutional_id, recipient:loan.institutional_id || loan.email,
       loanId:loan.loan_id, type:'LOAN_OVERDUE',
       subject:'Material bibliográfico pendiente de devolución',
       body:`El préstamo ${loan.loan_code} superó su fecha de vencimiento.`,
