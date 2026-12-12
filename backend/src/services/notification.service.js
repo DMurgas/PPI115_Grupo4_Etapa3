@@ -3,7 +3,7 @@ import { requestNotification } from '../adapters/messaging.adapter.js';
 import { idempotency } from '../utils/ids.js';
 import { recordIntegration } from './audit.service.js';
 
-export async function notifyUser({ userId, institutionalId, reservationId = null, loanId = null, type, subject, body, idempotencyKey = null }) {
+export async function notifyUser({ userId, institutionalId, recipient = null, reservationId = null, loanId = null, type, subject, body, idempotencyKey = null }) {
   const key = idempotencyKey || idempotency('INT04');
   await query(
     `INSERT INTO notification_events (idempotency_key, user_id, reservation_id, loan_id, notification_type, channel, delivery_status, payload_summary)
@@ -15,7 +15,7 @@ export async function notifyUser({ userId, institutionalId, reservationId = null
   const notificationId = rows[0].notification_id;
   if (rows[0].delivery_status === 'ACCEPTED' || rows[0].delivery_status === 'DELIVERED') return { status:rows[0].delivery_status, notificationId, duplicate:true };
   try {
-    const result = await requestNotification({ recipient: institutionalId, subject, body, correlationId: key });
+    const result = await requestNotification({ recipient: recipient || institutionalId, subject, body, correlationId: key });
     await query(
       `UPDATE notification_events SET delivery_status=?, external_message_id=? WHERE notification_id=?`,
       [result.accepted ? 'ACCEPTED' : 'FAILED', result.message_id || null, notificationId]

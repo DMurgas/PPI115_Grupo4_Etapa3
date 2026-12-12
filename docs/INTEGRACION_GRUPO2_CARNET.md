@@ -2,15 +2,18 @@
 
 ## Estado y datos confirmados
 
-El Grupo 2 confirmó que su servicio de vigencia de carnés está disponible en la VPN UES HUB_GRUPO2:
+El Grupo 2 confirmó que su servicio de vigencia de carnés está disponible en la VPN UES HUB_GRUPO2. La base oficial ahora usa el dominio público con TLS confiable:
 
-- Base URL: `https://10.77.2.10:9443/api/v1`.
+- Base URL oficial: `https://registro.campus.dpdns.org:8443/api/v1`.
+- Base URL directa alternativa por VPN: `https://10.77.2.10:9443/api/v1` (requiere la CA de desarrollo del Grupo 2).
 - Método y ruta: `GET /carnes/{codigo}/vigencia`.
-- URL completa de ejemplo: `https://10.77.2.10:9443/api/v1/carnes/EM26001/vigencia`.
+- URL completa oficial de ejemplo: `https://registro.campus.dpdns.org:8443/api/v1/carnes/EM26001/vigencia`.
 - Header obligatorio: `Authorization: Bearer <CARD_API_TOKEN>`.
-- Credencial emitida para Biblioteca: token de entorno de pruebas. Guardarlo exclusivamente en el `.env` local; nunca en Git, documentación, capturas ni tickets.
+- Credencial emitida para Biblioteca: token de entorno de pruebas. Guardarlo exclusivamente en `.env.runtime` local; nunca en Git, documentación, capturas ni tickets.
 - Certificado CA público: `deploy/certs/mkcert-rootCA.pem` en el repositorio del Grupo 2.
 - Carné de prueba: `EM26001`, estado `EMITIDO`, vigente hasta `2027-10-03`.
+
+El Grupo 2 también ofrece `GET /carnes/{codigo}/verificacion`, cuya respuesta incluye `titular.identificador` y `titular.tipo`. Biblioteca compara esos valores con la identidad institucional OIDC antes de permitir una vinculación; no asocia usuarios por similitud de nombre ni por el código del carné.
 
 ## Contrato de respuesta confirmado por Grupo 2
 
@@ -35,25 +38,26 @@ El adaptador de Biblioteca valida los campos `codigo`, `estado`, `vigente`, `fec
 
 ## Configuración local
 
-1. Descargar el certificado público desde el repositorio del Grupo 2: [mkcert-rootCA.pem](https://github.com/SebasHdez2006/proyecto-tpi-2026/blob/main/deploy/certs/mkcert-rootCA.pem). Desde PowerShell, situado en la raíz del proyecto, también se puede hacer así:
+1. Para la URL oficial DNS no se necesita una CA privada. Si se usa la IP directa, descargar la CA pública de desarrollo desde el repositorio del Grupo 2: [mkcert-rootCA.pem](https://github.com/SebasHdez2006/proyecto-tpi-2026/blob/main/deploy/certs/mkcert-rootCA.pem). Desde PowerShell, situado en la raíz del proyecto, también se puede hacer así:
 
    ```powershell
    New-Item -ItemType Directory -Force .\\certs | Out-Null
    Invoke-WebRequest -Uri "https://raw.githubusercontent.com/SebasHdez2006/proyecto-tpi-2026/main/deploy/certs/mkcert-rootCA.pem" -OutFile ".\\certs\\grupo2-mkcert-ca.pem"
    ```
 
-2. Guardarlo localmente con este nombre: `certs/grupo2-mkcert-ca.pem`. La carpeta `certs/` está excluida de Git y ya se monta en los contenedores como `/run/certs`.
+2. Si se usa la IP directa, guardar la CA localmente como `certs/grupo2-mkcert-ca.pem`. La carpeta `certs/` está excluida de Git y ya se monta en los contenedores como `/run/certs`.
 3. En el archivo local `.env`, configurar:
 
 ```dotenv
 CARD_API_MODE=http
-CARD_API_BASE_URL=https://10.77.2.10:9443/api/v1
+CARD_API_BASE_URL=https://registro.campus.dpdns.org:8443/api/v1
 CARD_API_TOKEN=PEGAR_TOKEN_DE_PRUEBA_SOLO_EN_ENV_LOCAL
 CARD_API_PATH_TEMPLATE=/carnes/{codigo}/vigencia
-CARD_CA_CERT_PATH=/run/certs/grupo2-mkcert-ca.pem
+CARD_API_VERIFY_PATH_TEMPLATE=/carnes/{codigo}/verificacion
+CARD_CA_CERT_PATH=
 ```
 
-La combinación de base URL y plantilla debe conservar el prefijo `/api/v1` una sola vez. El token de servicio no debe copiarse a `.env.example`, README, código fuente o GitHub.
+Para conexión por IP directa, usar `CARD_API_BASE_URL=https://10.77.2.10:9443/api/v1` y `CARD_CA_CERT_PATH=/run/certs/grupo2-mkcert-ca.pem`. La combinación de base URL y plantilla debe conservar el prefijo `/api/v1` una sola vez. El token de servicio no debe copiarse a `.env.example`, README, código fuente o GitHub.
 
 Después de cambiar `.env`, ejecutar `./infrastructure/scripts/init-local.sh` para regenerar `.env.runtime` y `.env.testing` sin sobrescribir el `.env` existente. El script conserva los secretos locales y no muestra sus valores. No es necesario regenerar el volumen de MariaDB ni borrar datos.
 
@@ -65,6 +69,10 @@ Después de cambiar `.env`, ejecutar `./infrastructure/scripts/init-local.sh` pa
 - El adaptador usa timeout de 5 segundos por defecto y reintento acotado solo para fallos de red/timeout/5xx. No reintenta 4xx.
 - Respuesta esperada para `EM26001`: HTTP 200 y `vigente: true`.
 - Casos negativos confirmados por Grupo 2: código inexistente → HTTP 404; falta de header de autorización → HTTP 401.
+
+## Revalidación de endpoints
+
+En una prueba de lectura desde el backend de Biblioteca, tanto `/verificacion` como `/vigencia` respondieron HTTP 200 para los carnés de prueba recibidos recientemente. El carné de docente coincidió con el identificador institucional informado y figura vigente. El carné de estudiante también figura vigente, pero `/verificacion` devolvió un identificador institucional distinto del informado por Grupo 2 para esa prueba. Biblioteca debe rechazar la vinculación hasta que Grupo 2 corrija la asociación o confirme el identificador esperado. El despliegue de defensa permanece en `CARD_API_MODE=stub`; las consultas anteriores fueron un smoke test directo y no activaron el bloqueo por carné en reservas.
 
 ## Relación entre identidad institucional y código del carné
 

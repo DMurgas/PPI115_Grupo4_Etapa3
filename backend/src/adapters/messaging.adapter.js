@@ -14,8 +14,14 @@ export async function requestNotification({ recipient, subject, body, correlatio
     token: env.MESSAGING_API_TOKEN,
     caPath: env.MESSAGING_CA_CERT_PATH,
     correlationId,
-    data: { destinatarios: [recipient], asunto: subject, cuerpo: body }
+    data: {
+      origen: 'BIBLIOTECA',
+      destinatarios: [recipient],
+      asunto: subject,
+      cuerpo: body,
+      clave_idempotencia: correlationId
+    }
   });
   if (typeof data.accepted !== 'boolean') throw new AppError(503, 'UPSTREAM_INVALID_RESPONSE', 'Mensajería no devolvió el estado de aceptación.');
-  return data;
+  return { ...data, message_id: data.message_id || data.id_mensaje || null };
 }

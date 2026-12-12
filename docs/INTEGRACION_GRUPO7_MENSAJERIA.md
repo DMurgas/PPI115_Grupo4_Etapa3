@@ -7,8 +7,9 @@
 - Autenticación: Authorization: Bearer EXTERNAL_API_KEY. También se admite X-API-Key; Biblioteca usa Bearer.
 - Certificado CA: certs/ues-mensajeria.crt, montado en nodos como /run/certs/ues-mensajeria.crt.
 - Idempotencia: Idempotency-Key.
-- Payload: JSON con destinatarios (1–50), asunto (1–150) y cuerpo (1–10000).
-- Grupo 7 acepta VR24001 o vr24001@ues.edu.sv para el mismo buzón.
+- Payload: JSON con `origen: "BIBLIOTECA"`, destinatarios (1–50), asunto (1–150), cuerpo (1–10000) y `clave_idempotencia` en el cuerpo. También se envía `Idempotency-Key` en el header.
+- Destinatarios: correo institucional, identificador externo, id_usuario o idp_id; cada uno debe existir y estar activo. `GET /api/v1/integracion/usuarios/buscar?q=...` permite confirmar el alta.
+- Grupo 7 documenta `VR24001` o `vr24001@ues.edu.sv` como destinatario de prueba; su presencia se debe verificar en el entorno activo.
 
 ## Respuestas
 - HTTP 201: nuevo mensaje; ok=true, accepted=true, id_mensaje/message_id.
@@ -16,13 +17,13 @@
 - Errores documentados: 401 autenticación; 415 Content-Type; 422 campos/destinatario; 409 conflicto de idempotencia; 503 indisponibilidad.
 
 ## Compatibilidad con el código actual
-- messaging.adapter.js ya usa POST y envía destinatarios, asunto y cuerpo.
+- messaging.adapter.js usa POST y envía origen, destinatarios, asunto, cuerpo y clave de idempotencia en el cuerpo.
 - http-client.js ya agrega Authorization Bearer, Idempotency-Key y X-Correlation-ID, y usa CA personalizada con rejectUnauthorized=true.
 - Axios trata HTTP 200 y 201 como respuestas exitosas.
 - notification.service.js guarda PENDING/ACCEPTED/FAILED y message_id.
 - reservation.service.js notifica después de confirmar la reserva.
 - overdue-notifications.service.js usa LOAN_OVERDUE:<loan_id> como clave idempotente.
-- No hace falta modificar el adaptador para el contrato recibido.
+- El adaptador normaliza `id_mensaje` o `message_id` como identificador externo.
 
 ## Configuración local
 El mensaje del Grupo 7 contiene el marcador EXTERNAL_API_KEY, no el valor real. Solicitar la clave por canal privado y guardarla solo en .env local, nunca en GitHub, documentación o capturas.
@@ -66,4 +67,4 @@ No borrar volúmenes ni reiniciar MariaDB. Docker Compose monta ./certs en /run/
 5. Ejecutar el job de nuevo y comprobar que LOAN_OVERDUE:<loan_id> no duplica el mensaje.
 
 ## Estado
-El contrato técnico está confirmado. Envío real, recepción en buzón y job de vencimiento aún no probados. No marcar PASS sin respuesta del API, bitácora local y comprobación del buzón.
+El contrato actualizado ya está implementado. La búsqueda en el entorno activo no encontró `VR24001` ni la cuenta institucional probada; el POST anterior dio HTTP 422. Grupo 7 debe registrar esos destinatarios o indicar uno activo antes de confirmar un envío real. Recepción en buzón y job de vencimiento aún no probados. No marcar PASS sin respuesta aceptada, bitácora local y comprobación del buzón.
